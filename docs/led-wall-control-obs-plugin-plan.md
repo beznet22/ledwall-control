@@ -204,3 +204,84 @@ The EDID panel must present honestly per platform (Apply / Guided / Verify-only)
 D1 Rust core + C++ Qt shim (.ui), OBS 33/Qt6 only · D2 separate repo, name *LED Wall Control* · D3 cross-platform Win/Linux/macOS · D4 plugin-owned profile built from layout · D5 resolution from processor-stored cabinet layout (control protocol + manual fallback) · D6 full catalogue (verified seed + flagged market sizes, generated grids + favourites, manual size entry) · D7 one-shot elevated EDID helper, fixed validated commands · D8 ATEM = port `atem-connection` core incl. media upload · D9 NovaStar = clean-room reimplementation, serial/USB only, status/plan/apply/restore · D10 graphics are OBS-side sources · D11 generic RTMP(S) core streaming · D12 OS credential store for keys · D13 one tabbed dock, Setup-first, Simple/Advanced, readiness header · D14 60p lock + Sync Check · D15 zone/wide assignments + presets + hotkeys · D16 latency measured per route · D17 real-hardware oracle fixtures, scrubbed · D18 standalone Rust installer, unsigned + SHA-256, in-plugin update check.
 
 *Next step when implementation is authorised: create the plugin repo, commit this plan, and start Phase 0 spikes.*
+
+---
+
+## 12. Source references — `led-l2-protocols` (read these before implementing)
+
+The plugin is a ground-up Rust reimplementation of systems that already exist,
+working, in [`beznet22/led-l2-protocols`](https://github.com/beznet22/led-l2-protocols)
+(reference commit `ffc3afb6322ec0a25aadcdcb324f2d14baf4d420`, branch `main` — re-pin to
+the then-current HEAD when fixture capture starts, and record the pinned hash in the
+plugin repo alongside the fixtures). **Every implementation phase must start from the
+files below; golden vectors, parity checks and operator behaviour are derived from them,
+not reinvented.** Paths are repo-relative; URLs point at `blob/main`.
+
+### 12.1 OBS profile, collection, zones, hotkeys, border (→ Phases 2–3, §4, §6)
+Base: <https://github.com/beznet22/led-l2-protocols/blob/main>
+
+| File | What to take from it |
+|---|---|
+| `obs/LED_18x2_2304x512_RGB_v3_fixed.json` | Canonical fixed collection: 18×2 canvas, 3 zones, MAIN/ALT scenes, every zone scene carrying all 6 sources hidden-by-default, nested zone items at native scale, border controller, wired hotkeys, mixed slash-form media paths, border HTML styles 1–5. The profile builder's output must match this structure (generalised from 18×2 to any catalogue layout). |
+| `obs/profile_LED_Wall_2304x512_basic.ini` | Profile template: 2304×512@60 base/output, hotkey defaults seeded from Untitled pattern. |
+| `obs/manifests/legacy/LED_18x2_2304x512_RGB_v3.json` | Original as-shipped v3 manifest (baseline geometry/audit start; hotkeys empty, nested geometry broken — see `OBS_VERIFICATION.md`). |
+| `obs/manifests/legacy/LED_18x2_2304x512_RGB_v3_stage1.json` | Stage-1 geometry-fixed intermediate. |
+| `obs/tools/legacy/fix_manifest.ts` | Stage-1 fixer: geometry correction rules (MAIN zone items native nesting, `bounds_type 0`, scale 1, x=0/768/1536). |
+| `obs/tools/legacy/apply_hotkeys.ts` | Hotkey wiring: `OBSBasic.SelectScene` F10–F12, per-zone `libobs.show/hide_scene_item.<id>` F1–F9, border Ctrl+1–6 (Ctrl+6 = Off). |
+| `obs/OPERATOR_GUIDE.md` | Operator recipes the GUI must encode: daily checklist, any-source manual section, capture-chain troubleshooting, setup-button semantics. |
+| `obs/OBS_VERIFICATION.md` | Audit matrix + live-test evidence + gotchas (media ended-while-hidden/`restart_when_active`, synthetic-key focus caveat, crash-dialog/Normal-Mode recovery, display renumbering after driver restart). Read fully before designing the builder. |
+
+### 12.2 Setup app behaviour to match/supersede (→ Phases 2, 4, 7)
+| File | What to take from it |
+|---|---|
+| `setup/main.ts` | v1.2.0 TS setup app: install/update/reset/uninstall flows, compat checks, grid prompt (18×2/9×1/custom, cabinets×128 × ×256), NovaLCT stored-layout confirmation, timestamped backups, profile seeding, manifest path rewrite (both slash forms + the backslash-escape bugfix), `user.ini` reset, shortcuts, self-update rename-swap. The plugin wizard (§4.1) must reproduce this operator contract. |
+| `setup/paths.ts` | Path resolution + `LED_*` test env overrides to mirror in Rust tests. |
+| `setup/prompts.ts` | Prompt semantics (ask/askYn defaults) the wizard mirrors. |
+| `setup/setup.test.ts` | Parity test scenarios (temp-tree install → inject → fresh wipes+backs up → uninstall resets `user.ini`; dry-run changes nothing) — port these scenarios to Rust integration tests. |
+| `setup/edid.ts` | TS EDID apply/reset orchestration (self-elevation, registry read, `reg.exe` import, `pnputil` restart) — the Windows helper's behaviour spec. |
+| `setup/README.md` | Module map of the TS app being superseded. |
+| `led-wall-setup` | Legacy bash installer (v1.1.x): same flows in shell form; fallback reference only. |
+| `install.cmd` | Bootstrap UX (bundled exe → payload → download) that the standalone Rust installer (§8) replaces per-OS. |
+
+### 12.3 EDID (→ Phase 4, §7)
+| File | What to take from it |
+|---|---|
+| `obs/tools/edid_override.ts` | **The generator.** Verified byte-identical vs CRU 1.5.3. Port its exact block layout (§1.3) to Rust; parity gate = identical `.reg` output for the shipped timing pairs and custom grids. |
+| `obs/tools/apply_edid_timings.ps1` | Windows apply procedure: monitor-instance discovery (`NOVE45E`), EDID read, elevation, compiled-generator preference, pnputil/restart64 fallback, `-NoPause` behaviour. |
+| `obs/tools/reset_edid_override.ps1` | Reset procedure (delete `EDID_OVERRIDE`, driver restart). |
+| `obs/tools/setup_led_laptop.ps1`, `obs/tools/cleanup_led_laptop.ps1` | Earlier PowerShell setup/cleanup helpers (rollback reference). |
+
+### 12.4 NovaStar protocol & topology (→ Phase 1 `novastar-protocol`, Phase 5, §5.2)
+Golden vectors are frozen from these TS paths (clean-room reimplementation, D9):
+| File | What to take from it |
+|---|---|
+| `devices/aowe/f500/test_topology.ts` | status/plan/apply/restore behaviour + frame encoding for test layouts (18×2 ↔ 9×1); the v1 panel's behaviour spec. |
+| `core/stream_engine.ts` | Stream engine entry (`--list-devices` etc.); v1 ports screen/topology parts only, high-throughput streaming deferred. |
+| `core/device_codec.ts`, `core/mock_codec.ts`, `core/ether.ts` | Codec/frame structures to characterise with golden vectors. |
+| `core/serial*` / `@novastar/serial`, `@novastar/usb`, `@novastar/screen`, `@novastar/native` (npm deps in `package.json`) | Transports + screen-config model to reimplement (serial/USB only in v1). Pin versions from `package.json` at fixture-capture time. |
+| `devices/aowe/f500/backups/aowe_f500.oscfg`, `aowe_f500_screen.scr`, `backup_manifest.json`, `nic_bindings.json`, `rcfgx/*.rcfgx` (36 files) | Real stored-layout backups: restore format, per-cabinet config files, screen descriptor. Fixtures for restore parsing; never mutate in tests. |
+| `devices/aowe/f500/single_cabinet.md` | Loop-out single-cabinet capture runbook (Gigabit-only constraint; documents the blocked capture track). |
+| `tests/core.test.ts`, `tests/topology.test.ts` | Existing TS test suites (29 tests) — port scenarios to Rust parity tests. |
+| `docs/BLUEPRINT.md` | Repo blueprint + guardrails this work inherited (native-only, capture limits, no raw hex to stdout). |
+
+### 12.5 ATEM oracle (external code — not in `led-l2-protocols`)
+The Node oracle stack lives outside that repo: `guycochran/atem-mcp-server` (Bun) wrapping the
+`atem-connection` npm library — the library whose core §5.1 ports. Phase 0 must pin the exact
+installed versions from the dev machine, drive the real ATEM Mini Pro (LAN `192.168.1.37`) through
+scripted sessions, and freeze scrubbed fixtures. Related in-repo artefacts:
+| File | What to take from it |
+|---|---|
+| `obs/tools/atem_media_stills.ts` | Media-still upload behaviour (the port's media-pool oracle for backgrounds). |
+| `obs/tools/atem_stream_test.ts` | Guarded (NODE_ENV) stream-test tooling; note bare `bun test` breakage fix pattern. |
+| `obs/OBS_VERIFICATION.md` (ATEM sections) | Headless switching/DSK/stream results, preset values (Medium `[4500000,7000000]`), cache-climb lesson behind the Stream-tab warning. |
+
+Stream keys, FreeShow keys and tokens appear **nowhere** in fixtures: scrub at capture time, keys via env only (D12/D17).
+
+### 12.6 Release & distribution precedents (→ Phase 7)
+| File | What to take from it |
+|---|---|
+| `obs/tools/package_release.sh` | Release-zip builder (now `bun compile --trim` AOT for the TS app; PortableGit extraction fix history on `main` pre-v1.2.0). |
+| `.github/workflows/release.yml`, `.github/workflows/ci.yml` | Tag-triggered release + check/test CI shape to mirror (runners permitting; local-publish fallback proven by v1.1.3/v1.2.0). |
+| `VERSION` | Version source of truth pattern (currently `1.2.0`). |
+
+*Implementation rule: if a behaviour in §§4–8 is unspecified, the files above are the specification — in particular `setup/main.ts` for setup UX, `obs/tools/edid_override.ts` for EDID bytes, `devices/aowe/f500/test_topology.ts` + `core/*` for NovaStar frames, and `obs/OPERATOR_GUIDE.md` for operator language.*
