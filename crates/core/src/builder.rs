@@ -527,6 +527,33 @@ pub fn apply_assignments(
     serde_json::to_string_pretty(&root).map_err(|e| Error::Protocol(e.to_string()))
 }
 
+/// Live-recall plan for a preset (ARCH §8.3): the shim executes this
+/// against the running OBS scene graph (visibility flips only).
+/// Shape: {"preset":id,"zones":{<SceneName>:<source item name|null>},
+/// "wide":<wide item name|null>,"border_style":n}
+pub fn preset_plan(preset: &crate::settings::ZonePreset) -> serde_json::Value {
+    use crate::settings::SourceKind as K;
+    let mut zones = serde_json::Map::new();
+    for (zone_id_str, kind) in &preset.zones {
+        let scene_name = scene_name_for_zone_id(zone_id_str);
+        let item = template_source_name(kind).map(serde_json::Value::String);
+        zones.insert(scene_name, item.unwrap_or(serde_json::Value::Null));
+    }
+    let wide_item = match &preset.wide {
+        K::Backdrop => Some("Full Wall Loop"),
+        K::Branding => Some("Center Video"),
+        K::Scripture => Some("Scripture"),
+        K::LiveCamera => Some("Camera"),
+        _ => None,
+    };
+    serde_json::json!({
+        "preset": preset.id,
+        "zones": zones,
+        "wide": wide_item,
+        "border_style": preset.border_style,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -714,6 +741,29 @@ mod tests {
         assert!(apply_assignments(template, &[("left".into(), K::Blank)], &K::Blank, 6).is_err());
         assert!(apply_assignments(template, &[("zone9".into(), K::Blank)], &K::Blank, 0).is_err());
         assert!(apply_assignments("not json", &[], &K::Blank, 0).is_err());
+    }
+
+    #[test]
+    fn preset_plan_maps_scenes_wide_border() {
+        let preset = crate::settings::Settings::seed_presets()
+            .into_iter()
+            .find(|p| p.id == "worship")
+            .unwrap();
+        let plan = preset_plan(&preset);
+        assert_eq!(plan["preset"], "worship");
+        assert_eq!(plan["zones"]["Left Zone"], "Backdrop Video");
+        assert_eq!(plan["zones"]["Center Zone"], "Branding Video");
+        assert_eq!(plan["zones"]["Right Zone"], "Backdrop Video");
+        assert_eq!(plan["wide"], "Full Wall Loop");
+        assert_eq!(plan["border_style"], 1);
+        let sermon = crate::settings::Settings::seed_presets()
+            .into_iter()
+            .find(|p| p.id == "sermon")
+            .unwrap();
+        let plan = preset_plan(&sermon);
+        assert_eq!(plan["zones"]["Center Zone"], "Scripture");
+        assert_eq!(plan["wide"], "Scripture");
+        assert_eq!(plan["border_style"], 3);
     }
 
     #[test]

@@ -324,6 +324,28 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
         "setup_complete" => setup_complete(&mut (*h).settings, &args),
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
+        "preset_plan" => {
+            let preset_id = args.get("preset_id").and_then(|v| v.as_str()).unwrap_or("");
+            let preset = (*h)
+                .settings
+                .presets
+                .iter()
+                .find(|p| p.id == preset_id)
+                .cloned()
+                .or_else(|| core::settings::Settings::seed_presets().into_iter().find(|p| p.id == preset_id));
+            match preset {
+                Some(p) => core::builder::preset_plan(&p).to_string(),
+                None => format!("error: unknown preset '{preset_id}'"),
+            }
+        }
+        "border_plan" => {
+            let style = args.get("style").and_then(|v| v.as_u64()).unwrap_or(0);
+            if style > 5 {
+                format!("error: border style {style} out of range 0..=5")
+            } else {
+                serde_json::json!({ "border_style": style }).to_string()
+            }
+        }
         other => format!("error: unknown action '{other}'"),
     };
     into_cstring(result)
@@ -467,6 +489,30 @@ mod tests {
         unsafe { lw_destroy(h) };
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("json.bak"));
+    }
+
+    #[test]
+    fn preset_and_border_plan_actions() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let act = CString::new("preset_plan").unwrap();
+        let args = CString::new(r#"{"preset_id":"sermon"}"#).unwrap();
+        let out = unsafe { lw_on_action(h, act.as_ptr(), args.as_ptr()) };
+        let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+        assert!(s.contains("\"Center Zone\":\"Scripture\"") && s.contains("\"border_style\":3"), "plan: {s}");
+        unsafe { lw_free_string(out) };
+
+        let act2 = CString::new("border_plan").unwrap();
+        let args2 = CString::new(r#"{"style":5}"#).unwrap();
+        let out2 = unsafe { lw_on_action(h, act2.as_ptr(), args2.as_ptr()) };
+        let s2 = unsafe { std::ffi::CStr::from_ptr(out2) }.to_str().unwrap().to_string();
+        assert!(s2.contains("\"border_style\":5"));
+        unsafe { lw_free_string(out2) };
+        let args3 = CString::new(r#"{"style":9}"#).unwrap();
+        let out3 = unsafe { lw_on_action(h, act2.as_ptr(), args3.as_ptr()) };
+        let s3 = unsafe { std::ffi::CStr::from_ptr(out3) }.to_str().unwrap().to_string();
+        assert!(s3.starts_with("error"));
+        unsafe { lw_free_string(out3) };
+        unsafe { lw_destroy(h) };
     }
 
     #[test]

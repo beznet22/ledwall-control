@@ -80,6 +80,7 @@ void obs_module_post_load(void)
 	ledwall_handle = lw_create(ledwall_callbacks());
 	load_settings_file();
 	refresh_setup_status();
+	register_ledwall_hotkeys();
 }
 
 void *ledwall_core_handle(void)

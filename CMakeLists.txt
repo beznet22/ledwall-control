@@ -60,6 +60,7 @@ add_custom_target(ledwall_helper DEPENDS ${HELPER_EXE})
 add_library(ledwall-control MODULE
   src/plugin-main.cpp
   src/dock_windows.cpp
+  src/hotkeys.cpp
   src/forms/main.ui)
 add_dependencies(ledwall-control ledwall_rust ledwall_helper)
 

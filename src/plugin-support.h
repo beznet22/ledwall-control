@@ -53,4 +53,7 @@ void refresh_setup_status();
 // Persist core settings to <module config>/settings.json (no secrets —
 // core schema carries credential references only).
 void ledwall_save_settings();
+
+// Register frontend hotkeys (src/hotkeys.cpp). Call in post_load.
+void register_ledwall_hotkeys();
 #endif

@@ -4,6 +4,19 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Frontend hotkeys registered in shim (compile-verified, load deferred: live service)
+- **Core/plugin:** `preset_plan` action (preset → live-recall JSON: zone scene → source item,
+  Wide item, border style) + `border_plan` action (validated 0..=5). Tests: core 20, plugin 10.
+- **Shim (`src/hotkeys.cpp`):** registers frontend hotkeys — F5 Sermon / F2 Worship presets and
+  Ctrl+1..5 border styles + Ctrl+6 Off — executing plans live via `obs_get_scene_by_name` +
+  `obs_scene_enum_items` + `obs_sceneitem_set_visible` (border by item index). Compiles clean
+  (483 KB module family). Registered in post-load after settings load.
+- **Live service resumed 2026-12-31 evening** (user confirmed): OBS instance on this laptop is the
+  service — no launches, no load tests, no hardware touched. Hotkey runtime verification rides the
+  next post-service window together with the Setup-tab/settings load checks.
+- **Next (offline until service ends):** ATEM oracle prep (scrubbed session scaffolding in testkit),
+  NovaStar read-only session design, v0.1 exit-gate checklist.
+
 ## 2026-12-31 — Preset recall transform (hotkey recipes as data) ✅
 - **Core:** `builder::apply_assignments` flips zone/Wide/Border item visibility in an existing
   collection JSON (geometry untouched, validated vs canonical fixture; bad border/unknown zone/invalid
