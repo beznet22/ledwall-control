@@ -447,6 +447,82 @@ path for the wall feed unless PiP is intended.
 
 ---
 
+## 14A. Remote support — Tailscale session, browser desktop, operator API (Advanced mode)
+
+A technician joins the operator's laptop for a timed, consented support session and can work
+at two levels: **full desktop control from a browser** (nothing installed technician-side beyond
+a browser) and the **operator API** (plugin actions callable remotely, no desktop needed).
+Transport/identity is the system **Tailscale** client (never embedded, never a hosted relay —
+see Appendix E for the audited Tailscale API surface).
+
+### 14A.1 Session lifecycle & join model (D19, D22)
+State machine: `off → joining → active → expiring → off`.
+1. **Prerequisites (checked, never silently installed):** Tailscale client + daemon present per OS
+   (CLI `tailscale status --json` via the `support` module's typed CLI wrapper; direct LocalAPI
+   over the daemon socket is a Phase 0 alternative — CLI wrapper is v1 baseline). Installer offers
+   the official download link; it does not bundle Tailscale.
+2. **Start:** operator pastes a **single-use, tagged auth key** the technician generated in the
+   support tailnet's admin console (masked field; memory-only — treated exactly like a stream key
+   under §12: never stored, logged, or fixtured; cleared on session end). Duration preset
+   30/60/120 min (default 60). Plugin runs the local equivalent of
+   `tailscale up --authkey=… --hostname=ledwall-<site>-<rand4> --accept-dns=false`
+   (`--accept-dns=false` = no disruption to the church network's DNS; technician connects by the
+   MagicDNS name / 100.x address displayed in-tab with a copy button).
+3. **Consent screen (session start, explicit checkboxes):** ☐ remote desktop viewing/control
+   (default on — the point of the session), ☐ operator-API actions (default **off**, §14A.3).
+   A persistent banner + readiness-header chip show *"Technician connected until HH:MM"* with a
+   one-click **Disconnect now** (immediate local logout) available at all times.
+4. **End:** T-10 min warning in header/tab; at expiry the plugin runs local logout
+   (`tailscale logout`/`down`), stops both servers (§14A.2/§14A.3), burns the session token,
+   wipes the auth key from memory. The technician expires/deletes the device on their side
+   (Tailscale control API `POST /device/{deviceId}/expire` or console — their token, their
+   machine; **no API token is stored on this laptop in v1**, D22). A redacted local audit entry
+   (start/end, duration, device hostname, device id if known) is retained.
+
+### 14A.2 Browser desktop (all three OSes in v1, D20)
+- **Server:** session-only HTTP + WebSocket server in the `support` module, bound to the
+  Tailscale interface address only (or exposed via `tailscale serve` for MagicDNS HTTPS +
+  viewer-identity headers). Never bound to LAN/WAN interfaces; **Funnel is never used**.
+  Zero threads when no session is active.
+- **Viewer:** static HTML/JS served by the plugin (canvas + toolbar: countdown, quality/fps
+  controls, Disconnect). Frames are **binary** WebSocket messages (JPEG), input is JSON events.
+- **Capture/input trait** (one backend per OS, all ship in v1; Phase 0 spikes each):
+  | OS | Capture | Input injection | Notes |
+  |---|---|---|---|
+  | Windows | DXGI Desktop Duplication | `SendInput` | Reference platform; no legacy `mouse_event`/`keybd_event` |
+  | macOS | ScreenCaptureKit | `CGEventPost` (Accessibility permission, explained in-session) | Apple Silicon + Intel |
+  | Linux | X11 (XCB/XShm) direct; PipeWire portal fallback on Wayland (OS permission prompt) | XTest (X11) / libei-remote (Wayland) | Wayland is the weak spot: portal-denied = guidance state, never silent failure |
+- **Pacing (clean-room techniques, Appendix E.1):** capture runs **only while a viewer is
+  connected** (on-demand start/stop), drift-compensated timer (`sleep = interval − elapsed`),
+  operator-adjustable fps/quality knobs with low defaults (troubleshooting needs ~15 fps legible
+  text, not 60). No OS-capture loop exists outside a session.
+- **Desktop readiness checks** (surface + guide, never silently enable): Windows RDP state is
+  *informational only* here (the viewer above is the desktop path; RDP remains an alternative
+  for the technician's own client); macOS Accessibility grant state; Linux portal grant state.
+
+### 14A.3 Operator API — full plugin actions (D21)
+- **Parity by construction:** GUI (§5.3 shim actions) and API both dispatch into the same
+  `ledwall-core` action set (zones/presets/border/projector, ATEM switching/DSK/backgrounds/
+  graphics, stream/record control, NovaStar status/plan, diagnostics export). No duplicate logic.
+- **Surface:** `GET /api/v1/status|sync|logs|diagnostics.zip` (always available in-session);
+  action endpoints mirroring the §5.3 action IDs, grouped by domain. Auth = short-lived
+  per-session token (shown to operator, given to technician out-of-band) **or** Tailscale Serve
+  identity headers when Serve is the transport — Phase 0 picks one primary, both are session-scoped.
+- **Consent & guardrails:** writes require the §14A.1 API-actions consent (default off).
+  Destructive actions (NovaStar apply/restore, EDID apply/reset, stream-key/destination change)
+  additionally require an operator confirm prompt **in the plugin**, deny-by-default after 30 s.
+  The EDID helper's OS elevation prompt (UAC/pkexec) is an invariant no API call can bypass.
+- **Audit:** every API call and desktop connect/disconnect is appended to the live activity
+  feed in the tab + redacted local log (timestamp, endpoint/action, result — never secrets,
+  never typed input *content*).
+
+### 14A.4 Placement
+Advanced-mode tab **Remote Support**; readiness header gains a support chip
+(`off` / `active mm:ss` / red <10 min). Phase **6.5** (after streaming, §17); Phase 0 spikes:
+per-OS capture+input proof, `tailscale up/logout` cycle, Serve-vs-bind decision.
+
+---
+
 ## 15. Packaging, installer, updates
 
 - **Artifacts per OS:** plugin binary (`.dll`/`.so`/`.dylib`) + shim .ui data + helper binary,
@@ -491,13 +567,16 @@ path for the wall feed unless PiP is intended.
 4. EDID helper + panel + Sync Check.
 5. NovaStar panel (status/plan/apply/restore).
 6. ATEM console + streaming manager.
+6.5. Remote support (§14A): Tailscale session lifecycle, browser-desktop backends (all 3 OSes), operator API + consent/audit. Phase 0 spikes per-OS capture/input before this phase starts.
 7. Installer per OS, checksums, update check; fresh-machine rehearsal ×2 OSes.
 
 ## 18. Risks (normative mitigations in §§ above)
 Qt/ABI mismatch (shim version check, Phase 0 spike) · ATEM protocol port size (fixture gate before GUI) ·
 undocumented NovaStar control protocol (golden vectors first, manual fallback always) ·
-macOS EDID limits (guided/verify-only honesty, §7/§9.2) · unsigned binaries (fixed helper surface,
-checksums, walkthroughs) · live-service safety (hardware tests scheduled, backups first).
+macOS EDID limits (Apple-Silicon virtual-EDID non-persistence + private-API breakage risk, §9.2) · unsigned binaries (fixed helper surface,
+checksums, walkthroughs) · live-service safety (hardware tests scheduled, backups first) ·
+remote-support surface (session-only servers bound to the tailnet interface, consent toggles,
+confirm-gated destructive API actions, full audit feed — §14A; per-OS capture/input is the long pole, spiked in Phase 0).
 
 ---
 
@@ -534,6 +613,13 @@ re-pin at fixture capture and record the hash with fixtures). Full mapping with 
 D1–D18 as recorded in the plan (§11 there). Cross-platform (D3) and the corrected live
 topology (ATEM inside the wall path, §2/§14) are normative over earlier working notes that
 described the ATEM USB path as abandoned or the wall path as ATEM-free.
+**D19** Remote support joins the **support tailnet via pasted single-use auth key**, 60-min
+timed auto-logout, **no stored API token in v1** (§14A.1). **D20** Browser desktop (full
+remote control from a browser over the tailnet) ships on **all 3 OSes in v1** behind a
+per-OS capture/input trait (§14A.2). **D21** Operator API exposes **full plugin-action
+parity** behind session consent (default off), confirm-gates and a live audit feed (§14A.3).
+**D22** RemoteDesk (E1) and Tailscale (E2) references are **audited, clean-room/API-only**
+— concepts reimplemented, no code reused (Appendix E).
 
 ## Appendix C — Glossary
 **CMS130** NovaStar sending processor (control link + HDMI input). **AOWE F500** receiving
@@ -591,3 +677,21 @@ programmatic scene construction and file generation, both OBS-native paths).
 5. No private JSON settings writer — `obs_data` + `obs_module_get_config_path`.
 6. No custom screenshot/record/stream plumbing for OBS-side outputs — frontend APIs above.
 7. Builder writes scenes via libobs APIs and lets OBS persist (`obs_frontend_save`, save callbacks, defer-save) — file-level collection JSON generation (current TS approach) is fallback only if the Phase 0 spike proves programmatic building can't reproduce the canonical collection structure.
+
+---
+
+## Appendix E — Audited references & clean-room register
+
+Every external reference this architecture relies on, with how it was audited and its
+disposition. **Rule: nothing is copied from a reference whose licence doesn't permit it;
+"clean-room" means behaviours/techniques are reimplemented in Rust from our own
+behavioural description below, with parity tests where a protocol demands byte equality.**
+
+| # | Reference | Licence (verified) | Audit performed | Disposition |
+|---|---|---|---|---|
+| E1 | [pfurpass/RemoteDesk](https://github.com/pfurpass/RemoteDesk) @ `179d6e7769ffac3af9c5c7485c32a72780993e0d` (C#/.NET 8, WinForms client + ASP.NET/SignalR relay) | **None found** — GitHub API `license: null`, `/license` 404 → all rights reserved | README + `Client/Form1.cs` (311 lines: GDI `CopyFromScreen`, JPEG quality/interval knobs, drift-compensated timer, Base64 frames over SignalR, `mouse_event`/`keybd_event` input, JWT relay, hard-coded users) | **CLEAN-ROOM, concepts only.** Adopted behaviours (reimplemented in Rust, §14A.2): on-demand capture start/stop, drift-compensated pacing, fps+quality knobs with low defaults, status-colour/reconnect UX. Prohibited: any code copy/translation, the ASP.NET/SignalR/JWT relay design, Base64 framing, legacy input APIs. No network/capture code from this repo enters the plugin. |
+| E2 | [Tailscale API v2](https://tailscale.com/api-docs) — OpenAPI spec at `api.tailscale.com/api/v2?spec` (60 paths, audited live) + device-sharing docs | API use under Tailscale's terms; client is open source (BSD-3-Clause, `tailscale/tailscale`) — **not linked or copied** | Full path inventory parsed from the spec: `/tailnet/{t}/keys`, `/device/{id}/expire`, `/device/{id}/attributes`, `/device/{id}/device-invites`, device list/delete; verified constraint that device invites cannot be created with OAuth-client tokens | **API USE ONLY.** Plugin drives the locally installed `tailscale` client/daemon (CLI wrapper, §14A.1); technician-side expiry via their own API/console token. No Tailscale code is vendored or reimplemented. |
+| E3 | [Sofie-Automation/sofie-atem-connection](https://github.com/Sofie-Automation/sofie-atem-connection) (npm `atem-connection`) | MIT | Tree audit: `src/commands/{Streaming,DataTransfer,Media,DownstreamKey,MixEffects/Transition}`, `src/state`, test fixtures present | **PORT (module-for-module)** per D8, parity vs oracle fixtures; MIT notice retained in the `atem-protocol` crate (§10.1). |
+| E4 | [sarakusha/novastar](https://github.com/sarakusha/novastar) (`@novastar/*` monorepo: codec/native/net/screen/serial/taurus/usb) | MIT | npm registry metadata (versions/licence) + repo tree audit | **CLEAN-ROOM reimplementation** (stricter than MIT requires, D9): golden bytes frozen from TS behaviour (§12.4/App. A), Rust written to match. MIT notice retained for reference-derived fixtures. |
+| E5 | OBS Studio / libobs / obs-frontend-api headers + docs (tag 33.0.3) | GPLv2 | Header-level audit (Appendix D) | **Link/use as designed.** Plugin licence must be GPLv2-compatible because it links libobs (same posture as obs-websocket) — Phase 0/Legal check recorded here; no libobs code is copied into Rust crates. |
+| E6 | `obsproject/obs-plugintemplate`, `obsproject/obs-websocket` | GPLv2 (template/plugins) | Tree/CMake/workflow audit (§3.1) | **Structure adopted** (skeleton, buildspec, workflows); no code copied beyond template boilerplate macros under its own terms. |
