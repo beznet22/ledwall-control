@@ -98,6 +98,25 @@ pub fn chain_layout(n: u32) -> GridLayout {
     GridLayout { cols: n, rows: 1, cabinet_width: 128, cabinet_height: 256, sender: 0, port: 0 }
 }
 
+/// offset probe layout: a single 128×256 card placed at (x, y) on a 1×1
+/// screen — mirrors `test_topology.ts` offset-x (x=128) / offset-y (y=256)
+/// canvas-position probes. Returns the one cabinet + screen size.
+pub fn offset_layout(x: u32, y: u32) -> (GridLayout, ScreenCabinet) {
+    let layout = GridLayout { cols: 1, rows: 1, cabinet_width: 128, cabinet_height: 256, sender: 0, port: 0 };
+    let cab = ScreenCabinet {
+        sender: 0,
+        port: 0,
+        card: 0,
+        column: 0,
+        row: 0,
+        left: x,
+        top: y,
+        width: 128,
+        height: 256,
+    };
+    (layout, cab)
+}
+
 /// Control-link session placeholder: live read/write lands with the
 /// Phase 0 codec freeze + supervised hardware tests (§11.2).
 #[derive(Debug)]
@@ -139,6 +158,16 @@ mod tests {
         let plan3 = chain_layout(3).plan("p0_chain_n3");
         assert_eq!(plan3.cabinets.len(), 3);
         assert_eq!(plan3.cabinets[2].left, 256);
+    }
+
+    #[test]
+    fn offset_probes_match_oracle_shapes() {
+        // Oracle: test_topology.ts offset-x = one card at X=128 on 1x1 screen;
+        // offset-y = one card at Y=256. Geometry only (bytes pending codec).
+        let (_, cabx) = offset_layout(128, 0);
+        assert_eq!((cabx.left, cabx.top, cabx.card), (128, 0, 0));
+        let (_, ceny) = offset_layout(0, 256);
+        assert_eq!((ceny.left, ceny.top), (0, 256));
     }
 
     #[test]
