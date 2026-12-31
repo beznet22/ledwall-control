@@ -59,4 +59,7 @@ void register_ledwall_hotkeys();
 
 // Fill the Wall preset combo from the core catalogue. Call after lw_create.
 void populate_catalogue_presets();
+
+// Fill Settings-tab controls from core state. Call after lw_create.
+void populate_settings();
 #endif

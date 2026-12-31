@@ -18,6 +18,13 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — Settings tab (mode/update-check/ATEM address, persisted) ✅
+- **Plugin:** `settings_update` action (mode validated simple|advanced, update_check, atem_address)
+  mutating core settings; enriched `setup_status` now carries mode/update_check/atem_address for
+  the shim. Plugin tests 15 passed; workspace 107.
+- **Shim:** Settings tab populated from core at post-load; Save persists via
+  `ledwall_save_settings()` to the module-config `settings.json`. Compiles clean.
+
 ## 2026-12-31 — NovaStar tab (template status + offline plan, no USB) ✅
 - **Plugin:** `novastar_status` decodes the embedded real-wall `.scr` (36 regions, 18x2);
   `novastar_plan` builds a layout for the Wall size via the frozen codec and roundtrip-verifies

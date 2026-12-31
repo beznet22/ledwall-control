@@ -10,6 +10,7 @@
 
 #include <util/bmem.h>
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QFormLayout>
@@ -39,6 +40,10 @@ QSpinBox *atem_input_spin = nullptr;
 QLineEdit *stream_url_edit = nullptr;
 QLineEdit *stream_key_edit = nullptr;
 QLabel *novastar_label = nullptr;
+QComboBox *settings_mode_combo = nullptr;
+QCheckBox *settings_update_check = nullptr;
+QLineEdit *settings_atem_edit = nullptr;
+QLabel *settings_label = nullptr;
 QLabel *setup_label = nullptr;
 QTabWidget *tabs_widget = nullptr;
 QComboBox *preset_combo = nullptr;
@@ -327,6 +332,33 @@ void populate_catalogue_presets()
 	}
 }
 
+void populate_settings()
+{
+	void *handle = ledwall_core_handle();
+	if (!handle) {
+		return;
+	}
+	char *result = lw_on_action(handle, "setup_status", "{}");
+	if (!result) {
+		return;
+	}
+	const QString text = QString::fromUtf8(result);
+	lw_free_string(result);
+	const QJsonObject o = QJsonDocument::fromJson(text.toUtf8()).object();
+	if (settings_mode_combo) {
+		const int idx = settings_mode_combo->findText(o.value("mode").toString());
+		if (idx >= 0) {
+			settings_mode_combo->setCurrentIndex(idx);
+		}
+	}
+	if (settings_update_check) {
+		settings_update_check->setChecked(o.value("update_check").toBool());
+	}
+	if (settings_atem_edit) {
+		settings_atem_edit->setText(o.value("atem_address").toString());
+	}
+}
+
 void refresh_setup_status()
 {
 	void *handle = ledwall_core_handle();
@@ -589,6 +621,48 @@ void create_ledwall_dock()
 	nova_layout->addWidget(nova_plan_btn);
 	nova_tab->setLayout(nova_layout);
 	tabs->addTab(nova_tab, obs_module_text("LEDWallControl.NovaTab"));
+
+	// Settings tab: operator mode, update check, ATEM address (persisted).
+	auto *settings_tab = new QWidget(tabs);
+	auto *settings_form = new QFormLayout(settings_tab);
+	settings_mode_combo = new QComboBox(settings_tab);
+	settings_mode_combo->addItems({"simple", "advanced"});
+	settings_form->addRow(obs_module_text("LEDWallControl.SettingsMode"), settings_mode_combo);
+	settings_update_check = new QCheckBox(obs_module_text("LEDWallControl.SettingsUpdateCheck"), settings_tab);
+	settings_form->addRow(settings_update_check);
+	settings_atem_edit = new QLineEdit(settings_tab);
+	settings_form->addRow(obs_module_text("LEDWallControl.SettingsAtemAddress"), settings_atem_edit);
+	settings_label = new QLabel(settings_tab);
+	settings_label->setWordWrap(true);
+	settings_form->addRow(settings_label);
+	auto *settings_save_btn = new QPushButton(obs_module_text("LEDWallControl.SettingsSave"), settings_tab);
+	QObject::connect(settings_save_btn, &QPushButton::clicked, settings_tab, []() {
+		void *handle = ledwall_core_handle();
+		if (!handle) {
+			return;
+		}
+		QJsonObject args;
+		args["mode"] = settings_mode_combo ? settings_mode_combo->currentText() : QStringLiteral("simple");
+		args["update_check"] = settings_update_check ? settings_update_check->isChecked() : false;
+		args["atem_address"] = settings_atem_edit ? settings_atem_edit->text() : QString{};
+		const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
+		char *result = lw_on_action(handle, "settings_update", json.constData());
+		if (result) {
+			const QString text = QString::fromUtf8(result);
+			lw_free_string(result);
+			if (!text.startsWith("error")) {
+				ledwall_save_settings();
+				if (settings_label) {
+					settings_label->setText(obs_module_text("LEDWallControl.SettingsSaved"));
+				}
+			} else if (settings_label) {
+				settings_label->setText(text);
+			}
+		}
+	});
+	settings_form->addRow(settings_save_btn);
+	settings_tab->setLayout(settings_form);
+	tabs->addTab(settings_tab, obs_module_text("LEDWallControl.SettingsTab"));
 
 	status_label = new QLabel(obs_module_text("LEDWallControl.CoreStarting"), dock);
 	status_label->setWordWrap(true);

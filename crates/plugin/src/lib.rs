@@ -207,6 +207,8 @@ fn setup_status_json(settings: &core::settings::Settings) -> String {
     serde_json::json!({
         "needs_setup": settings.needs_first_run_setup(),
         "mode": settings.mode,
+        "update_check": settings.update_check,
+        "atem_address": settings.atem_address,
         "layout": settings.layout.as_ref().map(|l| serde_json::json!({
             "cols": l.cols, "rows": l.rows,
             "width": l.screen_width, "height": l.screen_height,
@@ -512,6 +514,33 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 Err(e) => format!("error: embedded template decode: {e}"),
             }
         }
+        "settings_update" => {
+            let mode_arg = args.get("mode").and_then(|v| v.as_str());
+            if let Some(mode) = mode_arg.filter(|m| *m != "simple" && *m != "advanced") {
+                format!("error: invalid mode '{mode}'")
+            } else {
+                if let Some(mode) = mode_arg {
+                    (*h).settings.mode = mode.to_string();
+                }
+                if let Some(uc) = args.get("update_check").and_then(|v| v.as_bool()) {
+                    (*h).settings.update_check = uc;
+                }
+                if let Some(addr) = args.get("atem_address").and_then(|v| v.as_str()) {
+                    if !addr.is_empty() && addr.len() <= 255 {
+                        (*h).settings.atem_address = addr.to_string();
+                    }
+                }
+                let mut status = setup_status_json(&(*h).settings);
+                // Append mode/update_check for the Settings tab summary.
+                if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&status) {
+                    v["mode"] = serde_json::json!((*h).settings.mode);
+                    v["update_check"] = serde_json::json!((*h).settings.update_check);
+                    v["atem_address"] = serde_json::json!((*h).settings.atem_address);
+                    status = v.to_string();
+                }
+                status
+            }
+        }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -809,6 +838,26 @@ mod tests {
         assert!(plan.contains("\"cabinets\":9") && plan.contains("\"roundtrip_ok\":true"), "plan: {plan}");
         let plan2 = run("novastar_plan", r#"{"width":2304,"height":512}"#);
         assert!(plan2.contains("\"cabinets\":36"));
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn settings_update_actions() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let run = |action: &str, args: &str| -> String {
+            let a = CString::new(action).unwrap();
+            let g = CString::new(args).unwrap();
+            let out = unsafe { lw_on_action(h, a.as_ptr(), g.as_ptr()) };
+            let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+            unsafe { lw_free_string(out) };
+            s
+        };
+        let s = run("settings_update", r#"{"mode":"advanced","update_check":true,"atem_address":"10.0.0.9"}"#);
+        assert!(s.contains("\"mode\":\"advanced\"") && s.contains("\"update_check\":true") && s.contains("10.0.0.9"), "s={s}");
+        assert!(run("settings_update", r#"{"mode":"bogus"}"#).starts_with("error"));
+        // Persisted doc reflects the update (via settings_json action).
+        let sj = run("settings_json", "{}");
+        assert!(sj.contains("advanced") && sj.contains("10.0.0.9"));
         unsafe { lw_destroy(h) };
     }
 
