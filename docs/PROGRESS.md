@@ -4,6 +4,14 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Full packaging regression after hotkeys/settings/session slices ✅
+- `scripts/package.ps1` (full build) green: shim + installer rebuild, payload staging, zip with
+  SHA256SUMS; extracted-zip installer `--dry-run` finds payload beside it and prints the 3-file plan.
+- `dumpbin /exports` on the packaged DLL: exactly the 8 OBS module exports
+  (`obs_module_load/post_load/unload/ver/set_pointer/set_locale/get_string/free_locale`);
+  Rust `lw_*` symbols are statically internal, as designed.
+- No code changes in this entry — regression evidence only. Live service still running; OBS untouched.
+
 ## 2026-12-31 — NovaStar session layer over transport trait ✅ (fake-transport tested)
 - **`novastar-protocol::session`:** `Transport` trait (send_frame/recv_chunk poll) + `Session` with
   wrapping serno counter (first = 1, oracle parity), serno-matched response wait with pending queue,
