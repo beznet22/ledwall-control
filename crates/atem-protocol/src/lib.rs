@@ -13,6 +13,7 @@
 pub mod commands;
 pub mod frame;
 pub mod session;
+pub mod udp;
 
 pub use commands::{
     deserialize_streaming_stats, deserialize_streaming_status, serialize_auto_transition, serialize_cut,
@@ -218,36 +219,136 @@ impl SwitcherState {
     }
 }
 
-/// One switcher connection. Wire implementation pending Phase 0 oracle
-/// freeze — every operation currently reports `NotImplemented` honestly.
-#[derive(Debug)]
+/// Apply one decoded command to the state model. Unknown commands are
+/// ignored (forward-compatible with switcher firmware revisions).
+pub fn apply_command(state: &mut SwitcherState, raw: &frame::RawCommand) {
+    use commands::*;
+    match raw.name_str().as_str() {
+        "VidM" => {
+            if let Ok(c) = VideoModeCommand::deserialize(&raw.payload) {
+                c.apply_to_state(state);
+            }
+        }
+        "PrvI" => {
+            if let Ok(c) = PreviewInputCommand::deserialize(&raw.payload) {
+                c.apply_to_state(state);
+            }
+        }
+        "PrgI" => {
+            if let Ok(c) = ProgramInputCommand::deserialize(&raw.payload) {
+                c.apply_to_state(state);
+            }
+        }
+        "TlSr" => {
+            if let Ok(c) = TallyBySource::deserialize(&raw.payload) {
+                c.apply_to_state(state);
+            }
+        }
+        "InPr" => {
+            if let Ok(p) = InputProperties::deserialize(&raw.payload) {
+                if p.input_id <= u8::MAX as u16 {
+                    if !state.inputs.iter().any(|i| i.index as u16 == p.input_id) {
+                        state.inputs.push(InputInfo { index: p.input_id as u8, ..Default::default() });
+                    }
+                    let entry = state.inputs.iter_mut().find(|i| i.index as u16 == p.input_id).unwrap();
+                    entry.long_name = p.long_name;
+                    entry.short_name = p.short_name;
+                }
+            }
+        }
+        "DskS" => {
+            if let Ok(c) = DownstreamKeyState::deserialize(&raw.payload) {
+                c.apply_to_state(state);
+            }
+        }
+        "SRSS" => {
+            if let Ok((bitrate, cache)) = deserialize_streaming_stats(&raw.payload) {
+                state.streaming.bitrate_kbps = bitrate;
+                state.streaming.cache_used_percent = cache;
+            }
+        }
+        "StRS" => {
+            if let Ok((st, err)) = deserialize_streaming_status(&raw.payload) {
+                state.streaming.state = st;
+                state.streaming.error = err;
+                state.streaming.active = matches!(st, StreamingState::Streaming | StreamingState::Stopping);
+            }
+        }
+        "SRST" => {
+            if let Ok(d) = StreamingDuration::deserialize(&raw.payload) {
+                d.apply_to_state(state);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// One switcher connection: UDP transport + session + state model.
+/// `connect()` sends the hello datagram; callers poll for events and
+/// drive state via [`AtemConnection::poll`]. No traffic happens until
+/// `connect()` is called.
 pub struct AtemConnection {
     pub params: ConnectionParams,
+    session: Option<session::Session<udp::UdpTransport>>,
+    pub state: SwitcherState,
 }
 
 impl AtemConnection {
     pub fn new(params: ConnectionParams) -> Self {
-        Self { params }
+        Self { params, session: None, state: SwitcherState::default() }
     }
 
-    fn pending<T>(&self, what: &'static str) -> Result<T> {
-        Err(Error::NotImplemented(what))
+    pub fn is_connected(&self) -> bool {
+        self.session.as_ref().map(|s| s.state() == session::SessionState::Established).unwrap_or(false)
     }
 
     pub fn connect(&mut self) -> Result<()> {
-        self.pending("atem connect (awaiting Phase 0 oracle freeze)")
+        let target = format!("{}:{}", self.params.host, self.params.port);
+        let transport = udp::UdpTransport::connect_target(&target)?;
+        let mut session = session::Session::new(transport);
+        session.connect()?;
+        self.session = Some(session);
+        Ok(())
     }
 
-    pub fn set_preview(&mut self, _input: u8) -> Result<()> {
-        self.pending("atem preview select (awaiting oracle freeze)")
+    /// Poll the socket once, applying inbound commands to state.
+    pub fn poll(&mut self) -> Result<Vec<session::Event>> {
+        let Some(session) = self.session.as_mut() else {
+            return Err(Error::Protocol("atem not connected".into()));
+        };
+        let events = session.poll()?;
+        for event in &events {
+            if let session::Event::Commands(raws) = event {
+                for raw in raws {
+                    apply_command(&mut self.state, raw);
+                }
+            }
+        }
+        Ok(events)
     }
 
-    pub fn set_program(&mut self, _input: u8) -> Result<()> {
-        self.pending("atem program select (awaiting oracle freeze)")
+    pub fn set_preview(&mut self, input: u16) -> Result<()> {
+        let cmd = commands::PreviewInputCommand { mix_effect: 0, source: input }.serialize();
+        self.send(&[cmd])
     }
 
-    pub fn streaming_stats(&mut self) -> Result<StreamingStats> {
-        self.pending("atem streaming stats (awaiting oracle freeze)")
+    pub fn set_program(&mut self, input: u16) -> Result<()> {
+        let cmd = commands::ProgramInputCommand { mix_effect: 0, source: input }.serialize();
+        self.send(&[cmd])
+    }
+
+    fn send(&mut self, commands: &[frame::RawCommand]) -> Result<()> {
+        let Some(session) = self.session.as_mut() else {
+            return Err(Error::Protocol("atem not connected".into()));
+        };
+        session.send_commands(commands, 1400)?;
+        Ok(())
+    }
+
+    /// Latest streaming state applied from SRSS/StRS/SRST (poll first
+    /// for freshness).
+    pub fn streaming_stats(&self) -> StreamingStats {
+        self.state.streaming.clone()
     }
 }
 
@@ -285,9 +386,26 @@ mod tests {
     }
 
     #[test]
-    fn unimplemented_is_honest() {
+    fn connection_requires_connect_first() {
+        // No socket is created and no datagram is sent by `new` — ops
+        // before connect() fail locally with a protocol error.
         let mut c = AtemConnection::new(ConnectionParams::default());
-        assert!(matches!(c.connect(), Err(Error::NotImplemented(_))));
         assert_eq!(c.params.port, 9990);
+        assert!(!c.is_connected());
+        assert!(matches!(c.set_preview(1), Err(Error::Protocol(_))));
+        assert!(matches!(c.poll(), Err(Error::Protocol(_))));
+        assert_eq!(c.streaming_stats().bitrate_kbps, 0);
+    }
+
+    #[test]
+    fn apply_command_dispatches_known_commands() {
+        let mut s = SwitcherState::default();
+        apply_command(&mut s, &frame::RawCommand { name: *b"VidM", payload: vec![27] });
+        assert_eq!(s.video_mode, Some(VideoMode::P1080p60));
+        apply_command(&mut s, &frame::RawCommand { name: *b"SRSS", payload: vec![0, 0, 0x1C, 0x40, 0, 54] });
+        assert_eq!(s.streaming.bitrate_kbps, 7232);
+        // Unknown command is ignored, not an error.
+        apply_command(&mut s, &frame::RawCommand { name: *b"ZZZZ", payload: vec![1] });
+        assert_eq!(s.video_mode, Some(VideoMode::P1080p60));
     }
 }

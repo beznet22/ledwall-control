@@ -18,6 +18,14 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM UDP transport + connection rewired ✅
+- **`udp::UdpTransport`** (std-only, non-blocking; WouldBlock → empty poll) with loopback roundtrip
+  test. **`AtemConnection`** now owns session+state: `connect()` (hello), `poll()` applying inbound
+  commands via dispatcher (`VidM/PrvI/PrgI/TlSr/InPr/DskS/SRSS/StRS/SRST`, unknown ignored),
+  `set_preview/set_program`, `streaming_stats()` from applied state. No traffic until `connect()`;
+  the live switcher was **not** contacted during the service (loopback tests only).
+- **Tests:** ATEM crate 24 passed; **workspace 96 passed**.
+
 ## 2026-12-31 — ATEM transitions/DSK/streaming commands ported ✅
 - **New:** `DAut`/`DCut` transition serializes, `CDsL` DSK on-air, `DskS` state (V8 layout) with
   state fields added to `DskState`, `StrR` streaming toggle, `SRSS` stats, `StRS` status with
