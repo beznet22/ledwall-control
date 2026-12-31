@@ -66,6 +66,77 @@ pub struct StreamingStats {
     pub uptime_secs: u64,
 }
 
+/// One switcher input (upstream: InPr/TlIn surface — names/tally only;
+/// wire decoding lands with the oracle freeze).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InputInfo {
+    pub index: u8,
+    pub short_name: String,
+    pub long_name: String,
+    pub is_external: bool,
+    pub tally_preview: bool,
+    pub tally_program: bool,
+}
+
+/// Downstream keyer state (upstream DownstreamKey* command set).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DskState {
+    pub on_air: bool,
+    pub source_input: u8,
+    pub rate: u16,
+    pub tie: bool,
+}
+
+impl Default for DskState {
+    fn default() -> Self {
+        DskState { on_air: false, source_input: 0, rate: 25, tie: true }
+    }
+}
+
+/// Switcher state model subset (ARCH §10.1). Pure data + tally logic —
+/// no wire format assumed; populated from protocol events after freeze.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SwitcherState {
+    pub video_mode: Option<VideoMode>,
+    pub inputs: Vec<InputInfo>,
+    pub preview_input: Option<u8>,
+    pub program_input: Option<u8>,
+    pub in_transition: bool,
+    pub transition_rate: u16,
+    pub dsk: [DskState; 2],
+    pub streaming: StreamingStats,
+}
+
+impl SwitcherState {
+    /// Apply a tally update for one input (upstream TlIn semantics):
+    /// preview/program are exclusive buses — setting one moves the bus.
+    pub fn apply_tally(&mut self, input: u8, preview: bool, program: bool) {
+        for i in self.inputs.iter_mut() {
+            if i.index == input {
+                i.tally_preview = preview;
+                i.tally_program = program;
+            } else {
+                if preview {
+                    i.tally_preview = false;
+                }
+                if program {
+                    i.tally_program = false;
+                }
+            }
+        }
+        if preview {
+            self.preview_input = Some(input);
+        }
+        if program {
+            self.program_input = Some(input);
+        }
+    }
+
+    pub fn input(&self, index: u8) -> Option<&InputInfo> {
+        self.inputs.iter().find(|i| i.index == index)
+    }
+}
+
 /// One switcher connection. Wire implementation pending Phase 0 oracle
 /// freeze — every operation currently reports `NotImplemented` honestly.
 #[derive(Debug)]
@@ -108,6 +179,28 @@ mod tests {
         assert!(VideoMode::P1080p60.is_60p());
         assert!(!VideoMode::P1080p5994.is_60p());
         assert!(!VideoMode::P1080p50.is_60p());
+    }
+
+    #[test]
+    fn tally_buses_are_exclusive() {
+        let mk = |index: u8| InputInfo { index, ..Default::default() };
+        let mut s = SwitcherState { inputs: vec![mk(1), mk(2)], ..Default::default() };
+        s.apply_tally(1, true, false);
+        s.apply_tally(2, false, true);
+        assert_eq!(s.preview_input, Some(1));
+        assert_eq!(s.program_input, Some(2));
+        assert!(s.input(1).unwrap().tally_preview);
+        assert!(!s.input(2).unwrap().tally_preview);
+        // Moving program bus clears the previous program input.
+        s.apply_tally(1, false, true);
+        assert!(!s.input(2).unwrap().tally_program);
+        assert_eq!(s.program_input, Some(1));
+    }
+
+    #[test]
+    fn dsk_defaults() {
+        let s = SwitcherState::default();
+        assert!(!s.dsk[0].on_air && s.dsk[0].tie && s.dsk[0].rate == 25);
     }
 
     #[test]
