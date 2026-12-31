@@ -4,6 +4,21 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 (post-service) — Generated-collection OBS load-validation PASS ✅
+- **Dev generator:** new `crates/core/examples/gen_collection.rs` (cargo example; template path +
+  size/wide/border args) so builder output can be produced on demand for OBS validation.
+- **2304×512 (3 zones, wide=Scripture, border=3):** staged `LED_2304x512_Wall.json`, launched OBS
+  33.0.3 — log `2026-12-31 19-00-03.txt`: `Switched to scene 'Main Service'`, zone/border sources
+  resolved, Scripture browser source created (tried its URL; FreeShow server offline at test time),
+  clean shutdown 0 leaks. No source/scene load errors (only pre-existing env noise: AJA/DeckLink/
+  CUDA absent).
+- **1152×256 (2 zones, wide=Blank, border=0):** same procedure — Main Service with Left+Center
+  Zone sources resolved, 0 leaks, clean shutdown.
+- **Cleanup:** staged collections (+ OBS `.bak`) removed; `user.ini` restored byte-identical
+  (SHA-256 `A402CAB4…`); scenes dir back to the 2 pre-existing collections.
+- **Next:** wire dock UI to Rust callbacks (first real tab), Wall Builder UI; NovaStar `.scr`
+  freeze; ATEM oracle capture.
+
 ## 2026-12-31 (post-service) — M0 shim spike COMPLETE: compiled + loaded in OBS 33.0.3 ✅
 - **libobs built from source:** obs-studio 33.0.3 + obs-deps/Qt6 2026-10-23 (SHA-256 verified vs
   OBS preset). Configure recipe that works: VS2022 generator, `-DENABLE_CORE_MODULES=OFF`
