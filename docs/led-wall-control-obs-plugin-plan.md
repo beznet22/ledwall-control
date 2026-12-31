@@ -264,9 +264,15 @@ Golden vectors are frozen from these TS paths (clean-room reimplementation, D9):
 | `tests/core.test.ts`, `tests/topology.test.ts` | Existing TS test suites (29 tests) — port scenarios to Rust parity tests. |
 | `docs/BLUEPRINT.md` | Repo blueprint + guardrails this work inherited (native-only, capture limits, no raw hex to stdout). |
 
-### 12.5 ATEM oracle (external code — not in `led-l2-protocols`)
-The Node oracle stack lives outside that repo: `guycochran/atem-mcp-server` (Bun) wrapping the
-`atem-connection` npm library — the library whose core §5.1 ports. Phase 0 must pin the exact
+### 12.5 Upstream repos — NovaStar & ATEM (the code being ported lives here)
+| Repo | Role in this plan |
+|---|---|
+| <https://github.com/sarakusha/novastar> (**the NovaStar repo**, MIT) | Monorepo for all `@novastar/*` packages consumed by `led-l2-protocols` (`package.json` pins: `@novastar/screen` ^3.5.0, `@novastar/serial` ^3.5.0, `@novastar/native` ^3.4.0, `@novastar/usb` ^0.1.0). `screen` = NovaStar API wrapper (screen config/layout model), `serial`/`usb` = control transports, `native` = structures/APIs generated from decompiled NovaStar .NET libraries, plus the shared codec. Docs: <https://sarakusha.github.io/novastar/>. §5.2 reimplements the screen + serial/USB slice clean-room with golden-byte parity (MIT would permit direct translation; the locked decision is reimplementation, D9). `led-l2-protocols` §12.4 files are where our TS usage/oracle vectors come from. |
+| <https://github.com/Sofie-Automation/sofie-atem-connection> (MIT, npm `atem-connection`; latest 3.11.1 at plan time) | **The ATEM protocol library to port** (§5.1): daemon-protocol serializer/deserializer, switcher state model, switching/transition/DSK/media/streaming commands. Its test suite vectors are parity fixtures too. |
+| <https://github.com/guycochran/atem-mcp-server> (MIT) | **The ATEM MCP server** used headlessly today (Bun runtime, registered in OpenCode as `atem`). Only its command/semantics mapping (tool → protocol action) is inventoried in Phase 0; the MCP transport itself is discarded. It is the oracle driver for fixture capture (§12.5 below), not ported code. |
+
+### 12.6 ATEM oracle artefacts (in `led-l2-protocols`)
+The Node oracle stack lives outside that repo (table above). Phase 0 must pin the exact
 installed versions from the dev machine, drive the real ATEM Mini Pro (LAN `192.168.1.37`) through
 scripted sessions, and freeze scrubbed fixtures. Related in-repo artefacts:
 | File | What to take from it |
@@ -277,7 +283,7 @@ scripted sessions, and freeze scrubbed fixtures. Related in-repo artefacts:
 
 Stream keys, FreeShow keys and tokens appear **nowhere** in fixtures: scrub at capture time, keys via env only (D12/D17).
 
-### 12.6 Release & distribution precedents (→ Phase 7)
+### 12.7 Release & distribution precedents (→ Phase 7)
 | File | What to take from it |
 |---|---|
 | `obs/tools/package_release.sh` | Release-zip builder (now `bun compile --trim` AOT for the TS app; PortableGit extraction fix history on `main` pre-v1.2.0). |
