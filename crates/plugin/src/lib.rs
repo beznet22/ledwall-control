@@ -37,6 +37,38 @@ pub struct LwHandle {
     atem: Option<atem_protocol::AtemConnection>,
     /// Secret store (stream keys by reference name only).
     cred: Box<dyn protokit::credstore::CredentialStore>,
+    /// Remote-support session state (0.7 shell; capture/transport later).
+    remote: RemoteState,
+}
+
+/// Remote-support session state (ARCH §14A): consent-gated, audited.
+/// Defaults are the safe ones: no session, no operator actions allowed.
+#[derive(Debug, Default)]
+pub struct RemoteState {
+    pub active: bool,
+    pub operator: Option<String>,
+    pub allow_actions: bool,
+    pub audit: std::collections::VecDeque<String>,
+}
+
+const AUDIT_CAP: usize = 100;
+
+impl RemoteState {
+    fn log(&mut self, entry: String) {
+        self.audit.push_back(protokit::redact(&entry));
+        while self.audit.len() > AUDIT_CAP {
+            self.audit.pop_front();
+        }
+    }
+    fn status_json(&self) -> String {
+        serde_json::json!({
+            "active": self.active,
+            "operator": self.operator,
+            "allow_actions": self.allow_actions,
+            "audit_tail": self.audit.iter().rev().take(10).cloned().collect::<Vec<_>>(),
+        })
+        .to_string()
+    }
 }
 
 /// Shim → core callback table (ARCH §5.3). Pointers are shim-owned;
@@ -96,6 +128,7 @@ pub unsafe extern "C" fn lw_create(cb: *const LwCallbacks) -> *mut LwHandle {
         settings: core::settings::Settings::default(),
         atem: None,
         cred: protokit::credstore::os_credential_store(),
+        remote: RemoteState::default(),
     }));
     if let Some(f) = (*handle).cb.on_ready {
         let msg = format!("Core ready - default wall 2304x512 (18x2), {}.", plan_summary(2304, 512).lines().next().unwrap_or(""));
@@ -541,6 +574,40 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 status
             }
         }
+        "remote_status" => (*h).remote.status_json(),
+        "remote_set_consent" => {
+            let allow = args.get("allow_actions").and_then(|v| v.as_bool()).unwrap_or(false);
+            (*h).remote.allow_actions = allow;
+            (*h).remote.log(format!("consent allow_actions={allow}"));
+            (*h).remote.status_json()
+        }
+        "remote_session_start" => {
+            if (*h).remote.active {
+                "error: remote session already active".to_string()
+            } else {
+                let operator = args.get("operator").and_then(|v| v.as_str()).unwrap_or("technician");
+                let operator: String = operator.chars().take(64).collect();
+                (*h).remote.active = true;
+                (*h).remote.operator = Some(operator.clone());
+                (*h).remote.log(format!("session started by {operator}"));
+                (*h).remote.status_json()
+            }
+        }
+        "remote_session_stop" => {
+            if (*h).remote.active {
+                (*h).remote.log("session stopped by operator".to_string());
+            }
+            (*h).remote.active = false;
+            (*h).remote.operator = None;
+            (*h).remote.status_json()
+        }
+        "remote_log" => {
+            let text = args.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            if !text.is_empty() {
+                (*h).remote.log(format!("event: {text}"));
+            }
+            (*h).remote.status_json()
+        }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -801,6 +868,7 @@ mod tests {
             settings: core::settings::Settings::default(),
             atem: None,
             cred: Box::new(protokit::credstore::MemoryCredentialStore::default()),
+            remote: RemoteState::default(),
         }));
         let run = |action: &str, args: &str| -> String {
             let a = CString::new(action).unwrap();
@@ -858,6 +926,33 @@ mod tests {
         // Persisted doc reflects the update (via settings_json action).
         let sj = run("settings_json", "{}");
         assert!(sj.contains("advanced") && sj.contains("10.0.0.9"));
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn remote_session_consent_and_audit() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let run = |action: &str, args: &str| -> String {
+            let a = CString::new(action).unwrap();
+            let g = CString::new(args).unwrap();
+            let out = unsafe { lw_on_action(h, a.as_ptr(), g.as_ptr()) };
+            let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+            unsafe { lw_free_string(out) };
+            s
+        };
+        let st = run("remote_status", "{}");
+        assert!(st.contains("\"active\":false") && st.contains("\"allow_actions\":false"), "default safe: {st}");
+        let st = run("remote_session_start", r#"{"operator":"tech-1"}"#);
+        assert!(st.contains("\"active\":true") && st.contains("tech-1"));
+        assert!(run("remote_session_start", "{}").starts_with("error"));
+        let st = run("remote_set_consent", r#"{"allow_actions":true}"#);
+        assert!(st.contains("\"allow_actions\":true"));
+        // Audit entries are redacted at the choke point.
+        let st = run("remote_log", r#"{"text":"joined rtmps://h/live/SECRET999"}"#);
+        assert!(!st.contains("SECRET999"), "audit must redact: {st}");
+        assert!(st.contains("session started by tech-1") || st.contains("consent allow_actions=true"));
+        let st = run("remote_session_stop", "{}");
+        assert!(st.contains("\"active\":false") && st.contains("session stopped"));
         unsafe { lw_destroy(h) };
     }
 

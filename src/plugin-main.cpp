@@ -8,6 +8,7 @@
 #include <util/bmem.h>
 
 #include <QFile>
+#include <QJsonObject>
 
 #include "plugin-support.h"
 
@@ -81,6 +82,7 @@ void obs_module_post_load(void)
 	load_settings_file();
 	populate_catalogue_presets();
 	populate_settings();
+	ledwall_remote_refresh("remote_status", QJsonObject{});
 	refresh_setup_status();
 	register_ledwall_hotkeys();
 }

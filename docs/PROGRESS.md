@@ -18,6 +18,14 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — Remote Support tab shell (consent + session + audit state) ✅
+- **Plugin:** `RemoteState` on the handle (inactive/no-consent defaults, 100-entry redacted audit
+  ring); actions `remote_status`, `remote_set_consent`, `remote_session_start/stop`, `remote_log`.
+  Audit entries pass through protokit redaction. Plugin tests 16 passed.
+- **Shim:** Remote Support tab — plain-language help, consent checkbox (default off), start/stop
+  session, live status + audit tail; refreshed at post-load. No network/capture/input yet (0.7
+  transport slice owns that). Workspace 108 passed; shim compiles.
+
 ## 2026-12-31 — Settings tab (mode/update-check/ATEM address, persisted) ✅
 - **Plugin:** `settings_update` action (mode validated simple|advanced, update_check, atem_address)
   mutating core settings; enriched `setup_status` now carries mode/update_check/atem_address for

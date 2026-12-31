@@ -44,6 +44,8 @@ QComboBox *settings_mode_combo = nullptr;
 QCheckBox *settings_update_check = nullptr;
 QLineEdit *settings_atem_edit = nullptr;
 QLabel *settings_label = nullptr;
+QLabel *remote_label = nullptr;
+QCheckBox *remote_consent_check = nullptr;
 QLabel *setup_label = nullptr;
 QTabWidget *tabs_widget = nullptr;
 QComboBox *preset_combo = nullptr;
@@ -244,6 +246,44 @@ void atem_refresh(const char *action)
 	}
 }
 
+void remote_refresh(const char *action, const QJsonObject &args)
+{
+	void *handle = ledwall_core_handle();
+	if (!handle || !remote_label) {
+		return;
+	}
+	const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
+	char *result = lw_on_action(handle, action, json.constData());
+	if (!result) {
+		return;
+	}
+	const QString text = QString::fromUtf8(result);
+	lw_free_string(result);
+	if (text.startsWith("error")) {
+		remote_label->setText(text);
+		return;
+	}
+	const QJsonObject o = QJsonDocument::fromJson(text.toUtf8()).object();
+	if (remote_consent_check) {
+		remote_consent_check->setChecked(o.value("allow_actions").toBool());
+	}
+	QStringList lines;
+	lines << QStringLiteral("%1: %2")
+				 .arg(obs_module_text("LEDWallControl.RemoteSessionState"),
+				      o.value("active").toBool() ? obs_module_text("LEDWallControl.RemoteActive") : obs_module_text("LEDWallControl.RemoteInactive"));
+	if (o.value("active").toBool()) {
+		lines << QStringLiteral("%1: %2").arg(obs_module_text("LEDWallControl.RemoteOperator"), o.value("operator").toString());
+	}
+	lines << QStringLiteral("%1: %2")
+				 .arg(obs_module_text("LEDWallControl.RemoteAllowActions"),
+				      o.value("allow_actions").toBool() ? obs_module_text("LEDWallControl.RemoteYes") : obs_module_text("LEDWallControl.RemoteNo"));
+	const QJsonArray audit = o.value("audit_tail").toArray();
+	for (int i = audit.size() - 1; i >= 0 && i >= audit.size() - 5; --i) {
+		lines << QStringLiteral("• ") + audit.at(i).toString();
+	}
+	remote_label->setText(lines.join("\n"));
+}
+
 void on_build_clicked()
 {
 	void *handle = ledwall_core_handle();
@@ -357,6 +397,11 @@ void populate_settings()
 	if (settings_atem_edit) {
 		settings_atem_edit->setText(o.value("atem_address").toString());
 	}
+}
+
+void ledwall_remote_refresh(const char *action, const QJsonObject &args)
+{
+	remote_refresh(action, args);
 }
 
 void refresh_setup_status()
@@ -663,6 +708,36 @@ void create_ledwall_dock()
 	settings_form->addRow(settings_save_btn);
 	settings_tab->setLayout(settings_form);
 	tabs->addTab(settings_tab, obs_module_text("LEDWallControl.SettingsTab"));
+
+	// Remote Support tab (v0.7 shell): consent + session state + audit.
+	// Screen capture/transport land in the 0.7 slice; nothing connects yet.
+	auto *remote_tab = new QWidget(tabs);
+	auto *remote_layout = new QVBoxLayout(remote_tab);
+	auto *remote_help = new QLabel(obs_module_text("LEDWallControl.RemoteHelp"), remote_tab);
+	remote_help->setWordWrap(true);
+	remote_layout->addWidget(remote_help);
+	remote_consent_check = new QCheckBox(obs_module_text("LEDWallControl.RemoteConsent"), remote_tab);
+	QObject::connect(remote_consent_check, &QCheckBox::toggled, remote_tab, [](bool checked) {
+		QJsonObject args;
+		args["allow_actions"] = checked;
+		remote_refresh("remote_set_consent", args);
+	});
+	remote_layout->addWidget(remote_consent_check);
+	remote_label = new QLabel(obs_module_text("LEDWallControl.RemoteInactive"), remote_tab);
+	remote_label->setWordWrap(true);
+	remote_layout->addWidget(remote_label);
+	auto *remote_start_btn = new QPushButton(obs_module_text("LEDWallControl.RemoteStart"), remote_tab);
+	QObject::connect(remote_start_btn, &QPushButton::clicked, remote_tab, []() {
+		QJsonObject args;
+		args["operator"] = "technician";
+		remote_refresh("remote_session_start", args);
+	});
+	remote_layout->addWidget(remote_start_btn);
+	auto *remote_stop_btn = new QPushButton(obs_module_text("LEDWallControl.RemoteStop"), remote_tab);
+	QObject::connect(remote_stop_btn, &QPushButton::clicked, remote_tab, []() { remote_refresh("remote_session_stop", QJsonObject{}); });
+	remote_layout->addWidget(remote_stop_btn);
+	remote_tab->setLayout(remote_layout);
+	tabs->addTab(remote_tab, obs_module_text("LEDWallControl.RemoteTab"));
 
 	status_label = new QLabel(obs_module_text("LEDWallControl.CoreStarting"), dock);
 	status_label->setWordWrap(true);

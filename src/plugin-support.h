@@ -35,6 +35,11 @@ int lw_apply_settings_json(void *handle, const char *json);
 #endif
 
 #ifdef __cplusplus
+class QJsonObject;
+
+// Refresh the Remote Support tab from a core action result.
+void ledwall_remote_refresh(const char *action, const QJsonObject &args);
+
 // Creates and registers the LED Wall Control dock widgets with OBS.
 // Called from obs_module_post_load (UI thread), BEFORE lw_create so the
 // on_ready callback lands in a live status label.
