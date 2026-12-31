@@ -18,6 +18,12 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — Packaging regression after tab additions ✅
+- `scripts/package.ps1` full build green again (installer + payload incl. helper beside DLL);
+  zip SHA256SUMS regenerated; `dumpbin /exports` still exactly the 8 OBS module entry points.
+- All ARCH dock tabs now exist: Setup, Wall, EDID, ATEM (incl. streaming controls), NovaStar,
+  Settings, Remote Support (shell). Runtime verification of the new tabs remains post-service.
+
 ## 2026-12-31 — Remote Support tab shell (consent + session + audit state) ✅
 - **Plugin:** `RemoteState` on the handle (inactive/no-consent defaults, 100-entry redacted audit
   ring); actions `remote_status`, `remote_set_consent`, `remote_session_start/stop`, `remote_log`.
