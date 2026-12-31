@@ -33,6 +33,8 @@
 namespace {
 QLabel *status_label = nullptr;
 QLabel *edid_label = nullptr;
+QLabel *atem_label = nullptr;
+QSpinBox *atem_input_spin = nullptr;
 QLabel *setup_label = nullptr;
 QTabWidget *tabs_widget = nullptr;
 QComboBox *preset_combo = nullptr;
@@ -187,6 +189,50 @@ void on_edid_apply_or_reset(bool apply)
 		edid_label->setText(out.isEmpty() ? QStringLiteral("helper exit %1").arg(code) : summarize_helper_json(out));
 	}
 	blog(LOG_INFO, "[ledwall-control] helper %s exit=%d", apply ? "apply" : "reset", code);
+}
+
+QString atem_call(const char *action, const QJsonObject &args)
+{
+	void *handle = ledwall_core_handle();
+	if (!handle) {
+		return QStringLiteral("error: core not ready");
+	}
+	const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
+	char *result = lw_on_action(handle, action, json.constData());
+	if (!result) {
+		return QStringLiteral("error: no result");
+	}
+	QString text = QString::fromUtf8(result);
+	lw_free_string(result);
+	if (text.startsWith("error")) {
+		return text;
+	}
+	const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
+	if (!doc.isObject()) {
+		return text.left(300);
+	}
+	const QJsonObject o = doc.object();
+	if (!o.value("connected").toBool()) {
+		return QStringLiteral("%1: %2").arg(obs_module_text("LEDWallControl.ATEMNotConnected"), o.value("state").toString());
+	}
+	const QJsonObject streaming = o.value("streaming").toObject();
+	return QStringLiteral("PVW %1   PGM %2   videoMode=%3   60p=%4   stream %5 kbps (cache %6, %7s)   inputs: %8")
+		.arg(o.value("preview").toInt())
+		.arg(o.value("program").toInt())
+		.arg(o.value("video_mode").toInt())
+		.arg(o.value("is_60p").toBool() ? "yes" : "NO")
+		.arg(streaming.value("bitrate_kbps").toInt())
+		.arg(streaming.value("cache_used").toInt())
+		.arg(streaming.value("uptime_secs").toInt())
+		.arg(o.value("inputs").toArray().size());
+}
+
+void atem_refresh(const char *action)
+{
+	const QString summary = atem_call(action, QJsonObject{});
+	if (atem_label) {
+		atem_label->setText(summary);
+	}
 }
 
 void on_build_clicked()
@@ -387,6 +433,48 @@ void create_ledwall_dock()
 	edid_layout->addWidget(edid_reset_btn);
 	edid_tab->setLayout(edid_layout);
 	tabs->addTab(edid_tab, obs_module_text("LEDWallControl.EDIDTab"));
+
+	// ATEM tab (v0.5 start): connect/poll + preview/program bus control.
+	auto *atem_tab = new QWidget(tabs);
+	auto *atem_layout = new QVBoxLayout(atem_tab);
+	auto *atem_help = new QLabel(obs_module_text("LEDWallControl.ATEMHelp"), atem_tab);
+	atem_help->setWordWrap(true);
+	atem_layout->addWidget(atem_help);
+	atem_label = new QLabel(obs_module_text("LEDWallControl.ATEMNotConnected"), atem_tab);
+	atem_label->setWordWrap(true);
+	atem_layout->addWidget(atem_label);
+	auto *atem_connect_btn = new QPushButton(obs_module_text("LEDWallControl.ATEMConnect"), atem_tab);
+	QObject::connect(atem_connect_btn, &QPushButton::clicked, atem_tab, []() { atem_refresh("atem_connect"); });
+	atem_layout->addWidget(atem_connect_btn);
+	auto *atem_poll_btn = new QPushButton(obs_module_text("LEDWallControl.ATEMRefresh"), atem_tab);
+	QObject::connect(atem_poll_btn, &QPushButton::clicked, atem_tab, []() { atem_refresh("atem_poll"); });
+	atem_layout->addWidget(atem_poll_btn);
+	atem_input_spin = new QSpinBox(atem_tab);
+	atem_input_spin->setRange(0, 3000);
+	atem_input_spin->setValue(1);
+	auto *atem_form = new QFormLayout();
+	atem_form->addRow(obs_module_text("LEDWallControl.ATEMInput"), atem_input_spin);
+	auto *atem_pvw_btn = new QPushButton(obs_module_text("LEDWallControl.ATEMPreview"), atem_tab);
+	QObject::connect(atem_pvw_btn, &QPushButton::clicked, atem_tab, []() {
+		QJsonObject args;
+		args["input"] = atem_input_spin ? atem_input_spin->value() : 0;
+		if (atem_label) {
+			atem_label->setText(atem_call("atem_preview", args));
+		}
+	});
+	atem_form->addRow(atem_pvw_btn);
+	auto *atem_pgm_btn = new QPushButton(obs_module_text("LEDWallControl.ATEMProgram"), atem_tab);
+	QObject::connect(atem_pgm_btn, &QPushButton::clicked, atem_tab, []() {
+		QJsonObject args;
+		args["input"] = atem_input_spin ? atem_input_spin->value() : 0;
+		if (atem_label) {
+			atem_label->setText(atem_call("atem_program", args));
+		}
+	});
+	atem_form->addRow(atem_pgm_btn);
+	atem_layout->addLayout(atem_form);
+	atem_tab->setLayout(atem_layout);
+	tabs->addTab(atem_tab, obs_module_text("LEDWallControl.ATEMTab"));
 
 	status_label = new QLabel(obs_module_text("LEDWallControl.CoreStarting"), dock);
 	status_label->setWordWrap(true);

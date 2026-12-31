@@ -18,6 +18,16 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM tab wired to plugin core (v0.5 start, compile-verified)
+- **Plugin:** handle owns `AtemConnection`; actions `atem_connect` (settings address), `atem_poll`,
+  `atem_status`, `atem_preview`, `atem_program` return a JSON state summary (buses, video mode/60p,
+  streaming stats, inputs — no secrets). No-connection paths error locally; tests touch no network.
+  Plugin tests 12 passed.
+- **Shim:** ATEM tab (Connect/Refresh, input spin, Send to Preview/Program, one-line state summary)
+  calling those actions. Compiles clean; runtime verification waits for a non-service window with
+  the switcher reachable (UDP hello would be the first live traffic).
+- **Workspace 102 passed.**
+
 ## 2026-12-31 — ATEM upload driver (FTCD→FTFD+chunks→FTDC) ✅
 - **`atem-protocol::upload`:** `UploadDriver` state machine (Ready→Transferring→Finished) ported
   from upstream `DataTransferUploadBuffer` chunk logic: description first on initial FTCD,

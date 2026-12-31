@@ -124,6 +124,7 @@ dependencies = [
 name = "plugin"
 version = "0.1.0"
 dependencies = [
+ "atem-protocol",
  "core",
  "protokit",
  "serde_json",

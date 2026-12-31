@@ -29,6 +29,9 @@ pub struct LwHandle {
     /// In-memory settings (persisted via the module config path by the
     /// shim in a later slice; first-run state lives here for now).
     settings: core::settings::Settings,
+    /// Live ATEM connection (created by `atem_connect`; UDP transport,
+    /// poll-driven from the UI thread via actions).
+    atem: Option<atem_protocol::AtemConnection>,
 }
 
 /// Shim → core callback table (ARCH §5.3). Pointers are shim-owned;
@@ -83,7 +86,7 @@ fn plan_summary(width: u32, height: u32) -> String {
 #[no_mangle]
 pub unsafe extern "C" fn lw_create(cb: *const LwCallbacks) -> *mut LwHandle {
     let cb = if cb.is_null() { LwCallbacks::default() } else { *cb };
-    let handle = Box::into_raw(Box::new(LwHandle { cb, settings: core::settings::Settings::default() }));
+    let handle = Box::into_raw(Box::new(LwHandle { cb, settings: core::settings::Settings::default(), atem: None }));
     if let Some(f) = (*handle).cb.on_ready {
         let msg = format!("Core ready - default wall 2304x512 (18x2), {}.", plan_summary(2304, 512).lines().next().unwrap_or(""));
         if let Ok(c) = CString::new(msg) {
@@ -280,6 +283,32 @@ fn apply_preset_action(settings: &mut core::settings::Settings, args: &serde_jso
     format!("Applied preset '{}' to {} (backup: {})", preset.id, path.display(), bak.display())
 }
 
+/// JSON summary of switcher state for the ATEM tab (no secrets: stream
+/// keys are never part of state; stats are numeric only).
+fn atem_summary_json(state: Option<&atem_protocol::SwitcherState>, connected: bool) -> String {
+    match state {
+        None => serde_json::json!({ "connected": false, "state": "not_connected" }).to_string(),
+        Some(s) => serde_json::json!({
+            "connected": connected,
+            "preview": s.preview_input,
+            "program": s.program_input,
+            "video_mode": s.video_mode.map(|m| m.wire()),
+            "is_60p": s.video_mode.map(|m| m.is_60p()).unwrap_or(false),
+            "streaming": {
+                "active": s.streaming.active,
+                "bitrate_kbps": s.streaming.bitrate_kbps,
+                "cache_used": s.streaming.cache_used_percent,
+                "uptime_secs": s.streaming.uptime_secs,
+            },
+            "inputs": s.inputs.iter().map(|i| serde_json::json!({
+                "index": i.index, "long_name": i.long_name, "short_name": i.short_name,
+                "program": i.tally_program, "preview": i.tally_preview,
+            })).collect::<Vec<_>>(),
+        })
+        .to_string(),
+    }
+}
+
 fn into_cstring(s: String) -> *mut c_char {
     CString::new(s).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
 }
@@ -322,6 +351,38 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
         "settings_json" => (*h).settings.to_json().unwrap_or_else(|e| format!("error: {e}")),
         "setup_status" => setup_status_json(&(*h).settings),
         "setup_complete" => setup_complete(&mut (*h).settings, &args),
+        "atem_connect" => {
+            let host = if (*h).settings.atem_address.as_str().is_empty() { "192.168.1.37".to_string() } else { (*h).settings.atem_address.clone() };
+            let mut conn = atem_protocol::AtemConnection::new(atem_protocol::ConnectionParams { host, port: atem_protocol::ATEM_PORT });
+            match conn.connect() {
+                Ok(()) => {
+                    (*h).atem = Some(conn);
+                    atem_summary_json((*h).atem.as_ref().map(|c| &c.state), false)
+                }
+                Err(e) => format!("error: atem connect: {e}"),
+            }
+        }
+        "atem_poll" => match (*h).atem.as_mut() {
+            Some(conn) => match conn.poll() {
+                Ok(_) => atem_summary_json(Some(&conn.state), conn.is_connected()),
+                Err(e) => format!("error: atem poll: {e}"),
+            },
+            None => atem_summary_json(None, false),
+        },
+        "atem_status" => atem_summary_json((*h).atem.as_ref().map(|c| &c.state), (*h).atem.as_ref().map(|c| c.is_connected()).unwrap_or(false)),
+        "atem_preview" | "atem_program" => {
+            let input = args.get("input").and_then(|v| v.as_u64()).unwrap_or(0) as u16;
+            match (*h).atem.as_mut() {
+                Some(conn) => {
+                    let r = if action == "atem_preview" { conn.set_preview(input) } else { conn.set_program(input) };
+                    match r {
+                        Ok(()) => atem_summary_json(Some(&conn.state), conn.is_connected()),
+                        Err(e) => format!("error: {action}: {e}"),
+                    }
+                }
+                None => "error: atem not connected (call atem_connect first)".to_string(),
+            }
+        }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -546,6 +607,26 @@ mod tests {
         assert!(arr.iter().any(|p| p["id"] == "aowe128-18x2" && p["width"] == 2304 && p["height"] == 512), "list: {s}");
         assert!(arr.iter().any(|p| p["id"] == "aowe128-9x1" && p["width"] == 1152));
         unsafe { lw_free_string(out) };
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn atem_actions_without_connection_are_safe() {
+        // No network is touched: status/poll report not-connected, bus
+        // ops error locally.
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let run = |action: &str, args: &str| -> String {
+            let a = CString::new(action).unwrap();
+            let g = CString::new(args).unwrap();
+            let out = unsafe { lw_on_action(h, a.as_ptr(), g.as_ptr()) };
+            let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+            unsafe { lw_free_string(out) };
+            s
+        };
+        assert!(run("atem_status", "{}").contains("\"connected\":false"));
+        assert!(run("atem_poll", "{}").contains("\"connected\":false"));
+        assert!(run("atem_preview", r#"{"input":1}"#).starts_with("error"));
+        assert!(run("atem_program", r#"{"input":1}"#).starts_with("error"));
         unsafe { lw_destroy(h) };
     }
 
