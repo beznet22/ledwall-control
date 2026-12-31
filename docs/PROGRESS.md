@@ -21,8 +21,20 @@ slice status: [ROADMAP.md](ROADMAP.md).
   pure logic) — core tests now 12 passed. OBS collection-JSON generation itself awaits the
   post-service OBS load spike (canonical manifest audited: uuids/prev_ver/per-source hotkeys —
   no blind generation).
-- **Next:** OBS deps download for shim spike; continue offline sub-slices, each committed +
-  pushed, tests green before commit.
+- **Collection builder sub-slice:** template-transform generation (`generate_collection` in
+  `core::builder`): canonical fixture copied to `fixtures/templates/` (own-repo file), zone
+  scenes cloned/renamed with deterministic uuids for arbitrary zone counts, Main Service items
+  rebuilt at plan x positions, Wide assignment (incl. inserting Scripture/Camera items),
+  Border Frame style visibility, collection rename. Tested against the real canonical manifest
+  (18×2 visibility/bounds + 1152×256 two-zone + border-off cases) — **core tests 14 passed**.
+  OBS load-validation of generated output remains the post-service spike gate.
+- **OBS deps:** obs-deps release **2026-10-23** identified as the OBS 33.0.x-series prebuilt
+  (Qt ≥6.10); `windows-deps` + `windows-qt6` x64 zips + obs-studio 33.0.3 source downloading
+  (background, %TEMP%\opencode\obsdeps) for the libobs/frontend-api build + shim compile.
+  Installed OBS ships DLLs only (core lib is `obs.dll`) — no usable headers/import libs locally.
+- **Next:** finish deps download → build libobs + obs-frontend-api (VS2022 generator, toolset
+  v143/14.44 matches preset) → compile shim MODULE → post-service OBS load test. Continue
+  offline sub-slices meanwhile, each committed + pushed, tests green before commit.
 
 ## 2026-12-31 — M0 toolchain installs + workspace scaffold (per-sub-slice commits)
 - **Toolchain:** Rust 1.101.0 (rustup, user-local) ✅ · CMake 4.5.2 (portable, `%LOCALAPPDATA%\Programs\CMake`) ✅ ·
