@@ -4,6 +4,30 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — M0 toolchain installs + workspace scaffold (per-sub-slice commits)
+- **Toolchain:** Rust 1.101.0 (rustup, user-local) ✅ · CMake 4.5.2 (portable, `%LOCALAPPDATA%\Programs\CMake`) ✅ ·
+  PATH (user) updated with cargo + cmake. VS Build Tools: first pass exit 0 but only the 1.3 GB shell
+  landed (no MSVC toolset); modify pass (`VCTools` + recommended) running since 17:02 — `link.exe`
+  (MSVC 14.44) and Windows SDK 10.0.26100 have landed, `dbghelp.lib` pending → `cargo test` linking
+  blocked until setup completes. All installs tracked in DEV-CLEANUP.md §2.
+- **Workspace scaffold (each sub-slice committed + pushed):** `protokit` (error + secret redaction, tests) ·
+  `edid-core` (function-for-function port of `edid_override.ts`; golden parity test frozen from TS oracle
+  run on synthetic EDID: 2 blocks for 1152×256@60 + 2304×512@60 — execution pending linker) ·
+  `core` (catalogue seed incl. verified 128×256 + flagged market sizes, zone partitioning, settings
+  schema v1 + seed presets, preset apply, `basic.ini` renderer) · `novastar-protocol` (grid/cabinet model,
+  chain + offset-x/offset-y offline plans; live ops honestly `NotImplemented` pending codec freeze) ·
+  `atem-protocol` (skeleton + state model: tally buses, DSK, streaming surface; wire ops pending oracle) ·
+  `plugin` (C ABI stubs `lw_create/lw_destroy/lw_shim_version`) · `helper` (CLI contract + timing validation) ·
+  `installer` (stub `--version`/`--dry-run`) · `testkit` (fixture loaders) · C++ shim skeleton
+  (CMake MODULE target, `plugin-main.cpp`, dock stub, `forms/main.ui`, locale — **unbuilt** pending Qt/OBS deps).
+- **Checks:** `cargo check` passes for protokit/edid-core/novastar-protocol/atem-protocol/testkit/helper/installer
+  (exit 0). `core`/`plugin` check + all test execution await VS linker/SDK completion.
+- **Renames:** crate folders/packages drop the `ledwall-` prefix (`core`, `plugin`, `helper`, `installer`,
+  `testkit`); GitHub repo renamed `beznet22/ledwall-control` (display name LED Wall Control unchanged);
+  all docs moved into `docs/` (README only at root); `DEV-CLEANUP.md` added for this borrowed laptop.
+- **Next:** VS completion → `cargo test --workspace` (fix + record here) → download OBS 33.0.3 obs-deps/Qt ≥6.10
+  per buildspec → shim spike build (post-service OBS load test only). ATEM oracle still blocked (9990 silent).
+
 ## 2026-12-31 — M0 environment audit (this laptop) + first NovaStar oracle capture
 - **Toolchain: absent** — no cargo/rustc, no CMake, no Visual Studio (vswhere absent), no Qt6.
   Shim spike (ARCH §5/§3.1) is blocked until installed; installs are user-local but multi-GB
