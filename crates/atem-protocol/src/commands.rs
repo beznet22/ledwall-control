@@ -363,6 +363,111 @@ impl StreamingDuration {
     }
 }
 
+// ------------------------------------------------------- Media / DataTransfer
+
+fn put_u32be(b: &mut [u8], at: usize, v: u32) {
+    b[at..at + 4].copy_from_slice(&v.to_be_bytes());
+}
+fn put_str_trunc(b: &mut [u8], at: usize, max: usize, s: &str) {
+    let bytes = s.as_bytes();
+    let n = bytes.len().min(max);
+    b[at..at + n].copy_from_slice(&bytes[..n]);
+}
+
+/// `FTSD` data-transfer upload request (16B).
+pub fn serialize_data_transfer_upload_request(
+    transfer_id: u16,
+    transfer_store_id: u16,
+    transfer_index: u16,
+    size: u32,
+    mode: u16,
+) -> RawCommand {
+    let mut payload = vec![0u8; 16];
+    put_be16(&mut payload, 0, transfer_id);
+    put_be16(&mut payload, 2, transfer_store_id);
+    put_be16(&mut payload, 6, transfer_index);
+    put_u32be(&mut payload, 8, size);
+    put_be16(&mut payload, 12, mode);
+    RawCommand { name: *b"FTSD", payload }
+}
+
+/// `FTFD` data-transfer file description (212B): id, name (64B @2),
+/// description (128B @66), 16-byte file hash (@194; upstream passes a
+/// base64 string — we take the raw digest bytes).
+pub fn serialize_data_transfer_file_description(
+    transfer_id: u16,
+    name: &str,
+    description: &str,
+    file_hash: &[u8; 16],
+) -> RawCommand {
+    let mut payload = vec![0u8; 212];
+    put_be16(&mut payload, 0, transfer_id);
+    put_str_trunc(&mut payload, 2, 64, name);
+    put_str_trunc(&mut payload, 66, 128, description);
+    payload[194..210].copy_from_slice(file_hash);
+    RawCommand { name: *b"FTFD", payload }
+}
+
+/// `FTDa` data-transfer data chunk: header id u16 + body-length u16, body.
+pub fn serialize_data_transfer_data(transfer_id: u16, body: &[u8]) -> RawCommand {
+    let mut payload = Vec::with_capacity(4 + body.len());
+    let mut h = [0u8; 4];
+    put_be16(&mut h, 0, transfer_id);
+    put_be16(&mut h, 2, body.len() as u16);
+    payload.extend_from_slice(&h);
+    payload.extend_from_slice(body);
+    RawCommand { name: *b"FTDa", payload }
+}
+
+pub fn deserialize_data_transfer_data(payload: &[u8]) -> Result<(u16, Vec<u8>)> {
+    need(payload, 4, "FTDa")?;
+    let transfer_id = be16(payload, 0);
+    let size = be16(payload, 2) as usize;
+    need(payload, 4 + size, "FTDa body")?;
+    Ok((transfer_id, payload[4..4 + size].to_vec()))
+}
+
+/// `FTUA` data-transfer ack (symmetrical): id u16 + index u8.
+pub fn serialize_data_transfer_ack(transfer_id: u16, transfer_index: u8) -> RawCommand {
+    let mut payload = vec![0u8; 4];
+    put_be16(&mut payload, 0, transfer_id);
+    payload[2] = transfer_index;
+    RawCommand { name: *b"FTUA", payload }
+}
+
+pub fn deserialize_data_transfer_ack(payload: &[u8]) -> Result<(u16, u8)> {
+    need(payload, 3, "FTUA")?;
+    Ok((be16(payload, 0), payload[2]))
+}
+
+/// `FTCD` upload-continue (device → client): id, chunk size @6, count @8.
+pub fn deserialize_data_transfer_upload_continue(payload: &[u8]) -> Result<(u16, u16, u16)> {
+    need(payload, 10, "FTCD")?;
+    Ok((be16(payload, 0), be16(payload, 6), be16(payload, 8)))
+}
+
+/// `SMPC` media-pool set clip: [3, index, name 64B @2, frames u16BE @66].
+pub fn serialize_media_pool_set_clip(index: u8, name: &str, frames: u16) -> RawCommand {
+    let mut payload = vec![0u8; 68];
+    payload[0] = 3;
+    payload[1] = index;
+    put_str_trunc(&mut payload, 2, 64, name);
+    put_be16(&mut payload, 66, frames);
+    RawCommand { name: *b"SMPC", payload }
+}
+
+/// `CSTL` media-pool clear still: [index u8, 0, 0, 0].
+pub fn serialize_media_pool_clear_still(index: u8) -> RawCommand {
+    let mut payload = vec![0u8; 4];
+    payload[0] = index;
+    RawCommand { name: *b"CSTL", payload }
+}
+
+/// `Capt` media-pool capture still: empty payload.
+pub fn serialize_media_pool_capture_still() -> RawCommand {
+    RawCommand { name: *b"Capt", payload: Vec::new() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -467,6 +572,55 @@ mod tests {
         let mut s = SwitcherState::default();
         dur.apply_to_state(&mut s);
         assert_eq!(s.streaming.uptime_secs, 5415);
+    }
+
+    #[test]
+    fn media_and_datatransfer_serialize() {
+        let raw = serialize_data_transfer_upload_request(0x1122, 3, 5, 70000, 0);
+        assert_eq!(raw.name, *b"FTSD");
+        assert_eq!(raw.payload.len(), 16);
+        assert_eq!(be16(&raw.payload, 0), 0x1122);
+        assert_eq!(be16(&raw.payload, 2), 3);
+        assert_eq!(be16(&raw.payload, 6), 5);
+        assert_eq!(u32::from_be_bytes(raw.payload[8..12].try_into().unwrap()), 70000);
+
+        let hash = [0xABu8; 16];
+        let raw = serialize_data_transfer_file_description(9, "still.png", "a still", &hash);
+        assert_eq!(raw.payload.len(), 212);
+        assert_eq!(&raw.payload[2..11], b"still.png");
+        assert_eq!(&raw.payload[66..73], b"a still");
+        assert_eq!(&raw.payload[194..210], &hash);
+
+        let raw = serialize_data_transfer_data(4, &[1, 2, 3]);
+        assert_eq!(raw.name, *b"FTDa");
+        assert_eq!(raw.payload, vec![0, 4, 0, 3, 1, 2, 3]);
+        assert_eq!(deserialize_data_transfer_data(&raw.payload).unwrap(), (4, vec![1, 2, 3]));
+        assert!(deserialize_data_transfer_data(&raw.payload[..5]).is_err());
+
+        let raw = serialize_data_transfer_ack(0x1234, 7);
+        assert_eq!(raw.payload, vec![0x12, 0x34, 7, 0]);
+        assert_eq!(deserialize_data_transfer_ack(&raw.payload).unwrap(), (0x1234, 7));
+
+        let mut cont = vec![0u8; 10];
+        put_be16(&mut cont, 0, 9);
+        put_be16(&mut cont, 6, 1024);
+        put_be16(&mut cont, 8, 42);
+        assert_eq!(deserialize_data_transfer_upload_continue(&cont).unwrap(), (9, 1024, 42));
+
+        let raw = serialize_media_pool_set_clip(2, "bg.png", 1);
+        assert_eq!(raw.name, *b"SMPC");
+        assert_eq!(raw.payload.len(), 68);
+        assert_eq!(raw.payload[0], 3);
+        assert_eq!(raw.payload[1], 2);
+        assert_eq!(&raw.payload[2..8], b"bg.png");
+        assert_eq!(be16(&raw.payload, 66), 1);
+
+        assert_eq!(serialize_media_pool_clear_still(4).payload, vec![4, 0, 0, 0]);
+        let capt = serialize_media_pool_capture_still();
+        assert_eq!(capt.name, *b"Capt");
+        assert!(capt.payload.is_empty());
+        // Encoded Capt frame still carries the 8-byte command header.
+        assert_eq!(capt.encode().len(), 8);
     }
 
     #[test]

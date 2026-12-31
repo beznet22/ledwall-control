@@ -18,6 +18,13 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM media/DataTransfer commands ported ✅
+- **New:** `FTSD` upload request, `FTFD` file description (212B, raw 16-byte hash instead of
+  upstream base64 string), `FTDa` data chunk ser/de, `FTUA` ack, `FTCD` upload-continue parse,
+  `SMPC` set-clip, `CSTL` clear-still, `Capt` capture-still — layouts per upstream definitions.
+- **Tests:** ATEM crate 25 passed; **workspace 97 passed**. Upload *flow* (lock → FTSD → chunks →
+  FTUA/FTCD handshake loop) is the next session-level slice; oracle confirmation post-service.
+
 ## 2026-12-31 — EDID tab in dock (v0.2 start, compile-verified)
 - **Shim:** third dock tab — read-only Status (direct helper run, JSON summarized), Apply (wall
   timing from Wall-tab spins) and Reset behind confirms, elevated via PowerShell
