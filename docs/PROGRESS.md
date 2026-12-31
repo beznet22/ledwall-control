@@ -18,6 +18,11 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM Auto/Cut/DSK actions + buttons ✅ (compile-verified)
+- **Plugin:** `atem_auto`/`atem_cut` (DAut/DCut mix-effect 0) and `atem_dsk` (CDsL) actions over the
+  session-backed connection (`send_raw` added to `AtemConnection`); no-connection paths unit-tested.
+- **Shim:** Auto transition, Cut, and DSK1-on buttons on the ATEM tab. Workspace 102 passed.
+
 ## 2026-12-31 — ATEM tab wired to plugin core (v0.5 start, compile-verified)
 - **Plugin:** handle owns `AtemConnection`; actions `atem_connect` (settings address), `atem_poll`,
   `atem_status`, `atem_preview`, `atem_program` return a JSON state summary (buses, video mode/60p,

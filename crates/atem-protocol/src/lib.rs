@@ -344,6 +344,11 @@ impl AtemConnection {
         self.send(&[cmd])
     }
 
+    /// Send already-serialized commands (transitions, DSK, media...).
+    pub fn send_raw(&mut self, commands: &[frame::RawCommand]) -> Result<()> {
+        self.send(commands)
+    }
+
     fn send(&mut self, commands: &[frame::RawCommand]) -> Result<()> {
         let Some(session) = self.session.as_mut() else {
             return Err(Error::Protocol("atem not connected".into()));

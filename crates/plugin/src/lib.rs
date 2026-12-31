@@ -383,6 +383,34 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 None => "error: atem not connected (call atem_connect first)".to_string(),
             }
         }
+        "atem_auto" | "atem_cut" => match (*h).atem.as_mut() {
+            Some(conn) => {
+                let cmd = if action == "atem_auto" {
+                    atem_protocol::serialize_auto_transition(0)
+                } else {
+                    atem_protocol::serialize_cut(0)
+                };
+                match conn.send_raw(&[cmd]) {
+                    Ok(()) => atem_summary_json(Some(&conn.state), conn.is_connected()),
+                    Err(e) => format!("error: {action}: {e}"),
+                }
+            }
+            None => "error: atem not connected (call atem_connect first)".to_string(),
+        },
+        "atem_dsk" => {
+            let index = args.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as u8;
+            let on_air = args.get("on_air").and_then(|v| v.as_bool()).unwrap_or(false);
+            match (*h).atem.as_mut() {
+                Some(conn) => {
+                    let cmd = atem_protocol::serialize_dsk_on_air(index, on_air);
+                    match conn.send_raw(&[cmd]) {
+                        Ok(()) => atem_summary_json(Some(&conn.state), conn.is_connected()),
+                        Err(e) => format!("error: atem_dsk: {e}"),
+                    }
+                }
+                None => "error: atem not connected (call atem_connect first)".to_string(),
+            }
+        }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -627,6 +655,9 @@ mod tests {
         assert!(run("atem_poll", "{}").contains("\"connected\":false"));
         assert!(run("atem_preview", r#"{"input":1}"#).starts_with("error"));
         assert!(run("atem_program", r#"{"input":1}"#).starts_with("error"));
+        assert!(run("atem_auto", "{}").starts_with("error"));
+        assert!(run("atem_cut", "{}").starts_with("error"));
+        assert!(run("atem_dsk", r#"{"index":0,"on_air":true}"#).starts_with("error"));
         unsafe { lw_destroy(h) };
     }
 

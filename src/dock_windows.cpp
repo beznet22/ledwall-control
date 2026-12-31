@@ -472,6 +472,22 @@ void create_ledwall_dock()
 		}
 	});
 	atem_form->addRow(atem_pgm_btn);
+	auto *atem_auto_btn = new QPushButton(obs_module_text("LEDWallControl.ATEMAuto"), atem_tab);
+	QObject::connect(atem_auto_btn, &QPushButton::clicked, atem_tab, []() { atem_refresh("atem_auto"); });
+	atem_form->addRow(atem_auto_btn);
+	auto *atem_cut_btn = new QPushButton(obs_module_text("LEDWallControl.ATEMCut"), atem_tab);
+	QObject::connect(atem_cut_btn, &QPushButton::clicked, atem_tab, []() { atem_refresh("atem_cut"); });
+	atem_form->addRow(atem_cut_btn);
+	auto *atem_dsk_btn = new QPushButton(obs_module_text("LEDWallControl.ATEMDsk"), atem_tab);
+	QObject::connect(atem_dsk_btn, &QPushButton::clicked, atem_tab, []() {
+		QJsonObject args;
+		args["index"] = 0;
+		args["on_air"] = true;
+		if (atem_label) {
+			atem_label->setText(atem_call("atem_dsk", args));
+		}
+	});
+	atem_form->addRow(atem_dsk_btn);
 	atem_layout->addLayout(atem_form);
 	atem_tab->setLayout(atem_layout);
 	tabs->addTab(atem_tab, obs_module_text("LEDWallControl.ATEMTab"));
