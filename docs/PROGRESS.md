@@ -4,6 +4,24 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 (post-service) — Dock wired to Rust core (Wall tab + build action) ✅
+- **Rust (`crates/plugin`):** callback table stored in handle; `lw_create` fires `on_ready` with a
+  core-generated status line; new `lw_on_action`/`lw_free_string` exports implement
+  `wall_summary` (plan text) and `wall_build` (generates collection via embedded canonical template,
+  writes to caller-chosen `out` path, returns status). **plugin tests 5 passed** (ready callback,
+  summary, build-to-file roundtrip) + core 14.
+- **Shim:** real Wall tab (width/height spins, wide-source + border combos, Build button, status
+  label). Post-load order swapped (dock first, then `lw_create`) so `on_ready` lands in a live
+  label. Locale keys added. Build writes to `%TEMP%\ledwall-control-collection.json` for now —
+  real destination (OBS scenes dir) comes with the profile/installer slice.
+- **Build fixes:** CMake custom command now DEPENDS on Rust sources (stale staticlib was picked up
+  silently); Windows link needs `Ws2_32 ntdll kernel32 synchronization` for Rust std sys imports
+  (WakeByAddress*/WaitOnAddress live in `synchronization.lib` in SDK 10.0.26100).
+- **OBS load test PASS:** rebuilt DLL (397 KB) loads in OBS 33.0.3, dock registers, clean
+  `[ledwall-control] unloaded`. Live `user.ini` restored byte-identical after.
+- **Next:** NovaStar `.scr` codec freeze (golden vectors vs TS oracle); ATEM oracle capture;
+  profile/`basic.ini` builder wiring (build_plan already renders it — verify in OBS); EDID helper.
+
 ## 2026-12-31 (post-service) — Generated-collection OBS load-validation PASS ✅
 - **Dev generator:** new `crates/core/examples/gen_collection.rs` (cargo example; template path +
   size/wide/border args) so builder output can be produced on demand for OBS validation.

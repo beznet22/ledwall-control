@@ -20,8 +20,14 @@ bool obs_module_load(void)
 
 void obs_module_post_load(void)
 {
-    ledwall_handle = lw_create(nullptr);
+    // Dock first: lw_create fires on_ready into the dock's status label.
     create_ledwall_dock();
+    ledwall_handle = lw_create(ledwall_callbacks());
+}
+
+void *ledwall_core_handle(void)
+{
+    return ledwall_handle;
 }
 
 void obs_module_unload(void)

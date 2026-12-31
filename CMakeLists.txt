@@ -22,10 +22,17 @@ if(WIN32)
 else()
   set(RUST_LIB ${RUST_PROFILE_DIR}/libplugin.a)
 endif()
+file(GLOB_RECURSE RUST_SOURCES
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/plugin/src/*.rs
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/core/src/*.rs
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/protokit/src/*.rs
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/plugin/Cargo.toml
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/core/Cargo.toml)
 add_custom_command(
   OUTPUT ${RUST_LIB}
   COMMAND ${CARGO_EXE} build -p plugin $<IF:$<CONFIG:Debug>,,--release>
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  DEPENDS ${RUST_SOURCES}
   COMMENT "Building Rust staticlib (plugin crate)"
   VERBATIM)
 add_custom_target(ledwall_rust DEPENDS ${RUST_LIB})
@@ -42,6 +49,12 @@ target_link_libraries(ledwall-control PRIVATE
   Qt6::Core
   Qt6::Widgets
   ${RUST_LIB})
+
+if(WIN32)
+  # Rust std sys imports (winsock + NT native file APIs) pulled in by
+  # std::fs usage in the core.
+  target_link_libraries(ledwall-control PRIVATE Ws2_32 ntdll kernel32 synchronization)
+endif()
 
 set_target_properties(ledwall-control PROPERTIES
   OUTPUT_NAME ledwall-control

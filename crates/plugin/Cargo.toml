@@ -12,3 +12,4 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 protokit = { path = "../protokit" }
 core = { path = "../core" }
+serde_json = "1"

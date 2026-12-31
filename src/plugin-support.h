@@ -1,16 +1,32 @@
 #pragma once
 
-// Minimal shim support header (template plugin-support pattern, trimmed
-// for the Rust-core architecture): Rust C ABI declarations (ARCH §5.3)
-// plus the dock creation entry point implemented in dock_windows.cpp.
+// Shim ↔ Rust core ABI (ARCH §5.3). The LwCallbacks layout MUST match
+// crates/plugin/src/lib.rs (#[repr(C)]) field-for-field.
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+typedef void (*lw_on_ready_cb)(void *ud, const char *text);
+typedef void (*lw_on_action_cb)(void *ud, const char *action, const char *arg);
+typedef void (*lw_on_text_changed_cb)(void *ud, const char *id, const char *text);
+typedef void (*lw_on_selection_changed_cb)(void *ud, const char *id, int index);
+typedef void (*lw_on_tab_changed_cb)(void *ud, const char *tab);
+
+typedef struct LwCallbacks {
+	lw_on_ready_cb on_ready;
+	lw_on_action_cb on_action;
+	lw_on_text_changed_cb on_text_changed;
+	lw_on_selection_changed_cb on_selection_changed;
+	lw_on_tab_changed_cb on_tab_changed;
+	void *ud;
+} LwCallbacks;
+
 const char *lw_shim_version(void);
-void *lw_create(const void *callbacks);
+void *lw_create(const LwCallbacks *callbacks);
 void lw_destroy(void *handle);
+char *lw_on_action(void *handle, const char *action, const char *args_json);
+void lw_free_string(char *p);
 
 #ifdef __cplusplus
 }
@@ -18,6 +34,13 @@ void lw_destroy(void *handle);
 
 #ifdef __cplusplus
 // Creates and registers the LED Wall Control dock widgets with OBS.
-// Called from obs_module_post_load (UI thread).
+// Called from obs_module_post_load (UI thread), BEFORE lw_create so the
+// on_ready callback lands in a live status label.
 void create_ledwall_dock();
+
+// Static callback table for lw_create (ud = dock status label).
+const LwCallbacks *ledwall_callbacks();
+
+// Core handle owned by plugin-main.cpp (valid after post_load).
+void *ledwall_core_handle();
 #endif
