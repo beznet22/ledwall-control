@@ -6,12 +6,12 @@ CRU-equivalent EDID configuration, NovaStar processor screen configuration, and 
 full ATEM console (switching, DSK lower-thirds, graphics, generic RTMP(S)
 streaming management).
 
-**Display name:** LED Wall Control · **Repo:** `beznet22/led-wall-control` (separate from the
+**Display name:** LED Wall Control · **Repo:** `beznet22/ledwall-control` (separate from the
 protocol-catalog repo `beznet22/led-l2-protocols`, which remains the source of truth for
 existing behaviour — see Appendix A) · **Status:** planning complete, implementation not started.
 
 This document is the low-level implementation specification derived from
-`docs/led-wall-control-obs-plugin-plan.md` (same repo). Where behaviour is unspecified here,
+`docs/ledwall-control-obs-plugin-plan.md` (same repo). Where behaviour is unspecified here,
 Appendix A files are the specification.
 
 ---
@@ -76,9 +76,9 @@ Stream topology: `ATEM program → ATEM encoder → RTMP(S)` (plugin-controlled)
 ## 3. Workspace layout (plugin repo)
 
 ```
-led-wall-control/
+ledwall-control/
   # --- typical OBS plugin skeleton (obs-plugintemplate layout, §3.1) ---
-  CMakeLists.txt             # MODULE library `led-wall-control` (shim objects + Rust staticlib)
+  CMakeLists.txt             # MODULE library `ledwall-control` (shim objects + Rust staticlib)
   CMakePresets.json
   buildspec.json             # name/displayName/version/author + pinned deps (OBS 33.0.3, obs-deps, Qt6 ≥6.10) + mac bundleId / windowsApp UUID
   cmake/
@@ -111,7 +111,7 @@ led-wall-control/
   README.md                  # only document kept at repo root
   docs/ARCHITECTURE.md       # this file
   docs/ROADMAP.md  docs/PROGRESS.md  docs/DEV-CLEANUP.md
-  docs/led-wall-control-obs-plugin-plan.md
+  docs/ledwall-control-obs-plugin-plan.md
   fixtures/                  # scrubbed golden vectors (App. A captures; no secrets)
     atem/  novastar/  edid/
   xtask/                     # cargo xtask: packaging, checksums (CMake/CI own deps discovery via buildspec)
@@ -132,7 +132,7 @@ Audited against `obsproject/obs-plugintemplate` (master) and `obsproject/obs-web
 | Root `CMakeLists.txt` + `CMakePresets.json` + `buildspec.json`; `cmake/common` + per-OS `cmake/{windows,macos,linux}` helpers/resources | **Adopted as-is** (tree above) | Template is CMake-first; ours adds the Cargo workspace beside it, not instead of it. |
 | `buildspec.json` pins obs-studio/prebuilt/qt6 versions+hashes per platform — **template master still pins OBS 31.1.1** | Pin **OBS 33.0.3** obs-deps + Qt ≥6.10 hashes in Phase 0 (do not copy template master's stale pins) | Target is OBS 33 only (§5.2). |
 | `src/plugin-main.c` owns module macros; `plugin-support.h` generated from `.in`; `src/forms/*.ui` + `resources.qrc` (obs-websocket pattern); `AUTOMOC/AUTOUIC/AUTORCC` | Adopted: `src/plugin-main.cpp` shim owns entry points, `.ui` layouts (§5.2) | Rust logic behind the §5.3 C ABI instead of C++ logic. |
-| Single `add_library(... MODULE)`, `OUTPUT_NAME` = plugin name; install layout `<plugin>/<plugin>.dll`+`data/` (OBS 33 new layout, §15) | Adopted: one MODULE target `led-wall-control` = shim objects + Rust staticlib | Single loadable artifact, name matches folder (OBS 33 loader requirement). |
+| Single `add_library(... MODULE)`, `OUTPUT_NAME` = plugin name; install layout `<plugin>/<plugin>.dll`+`data/` (OBS 33 new layout, §15) | Adopted: one MODULE target `ledwall-control` = shim objects + Rust staticlib | Single loadable artifact, name matches folder (OBS 33 loader requirement). |
 | `data/locale/<locale>.ini` localisation tables | Adopted (`en-US.ini` first) | `obs_module_text` (§D.2). |
 | `.github/workflows/{push,pr-pull,dispatch,build-project,check-format}` + `.github/{actions,scripts}`; CI artifacts = simple archives; semver tag → draft release with generated installers (template) | Adopted workflow set, adapted: build-project runs `cargo build` (staticlib) **then** CMake presets per OS | Deviation: standalone Rust installer (§15, D18) ships as the release installer instead of template-generated CPack/Packages installers; template's macOS pkgproj/signing machinery is reused only if notarization is adopted. |
 | Format tooling (`.clang-format`, cmake-format/gersemi, editorconfig) | Adopted for `src/`+`cmake/`; `rustfmt`/`clippy` for crates | Two toolchains, two formatters — checked in CI `check-format` equivalent. |
@@ -605,7 +605,7 @@ confirm-gated destructive API actions, full audit feed — §14A; per-OS capture
 
 Base: <https://github.com/beznet22/led-l2-protocols/blob/main> (pin: `ffc3afb6322ec0a25aadcdcb324f2d14baf4d420`;
 re-pin at fixture capture and record the hash with fixtures). Full mapping with hyperlinks:
-`docs/led-wall-control-obs-plugin-plan.md` §12 in this repo. Headlines:
+`docs/ledwall-control-obs-plugin-plan.md` §12 in this repo. Headlines:
 
 - **Collection/profile:** `obs/LED_18x2_2304x512_RGB_v3_fixed.json`,
   `obs/profile_LED_Wall_2304x512_basic.ini`, `obs/manifests/legacy/LED_18x2_2304x512_RGB_v3*.json`,

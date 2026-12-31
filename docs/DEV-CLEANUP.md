@@ -25,7 +25,7 @@ without the laptop owner's explicit say-so.
 | Toolchain (when installed for M0+): Rust | `%USERPROFILE%\.cargo`, `%USERPROFILE%\.rustup`, PATH entries | `rustup self uninstall`; remove PATH entries | `cargo` not found; PATH clean |
 | Toolchain: VS Build Tools / CMake / Qt6 / obs-deps downloads | System-wide (VS) + download caches | VS Installer → uninstall Build Tools workload; delete Qt/obs-deps download dirs + `%TEMP%` extracts | `cmake`/`qmake` absent; vswhere shows none |
 | Tailscale (if installed for §14A spikes) | System install + daemon state | Official uninstaller / `tailscale logout` first, then uninstall; remove node from tailnet (admin console) | `tailscale` absent; device gone from console |
-| Temp working dirs | `%TEMP%\opencode\` (`led-wall-control` clone, `ledpkg\`, `ghdl\`, `led-aot*.exe`, `wt-v113` remnants, dbg/test logs) | Delete `%TEMP%\opencode\` subtree (after final push verified) | Folder absent |
+| Temp working dirs | `%TEMP%\opencode\` (`ledwall-control` clone, `ledpkg\`, `ghdl\`, `led-aot*.exe`, `wt-v113` remnants, dbg/test logs) | Delete `%TEMP%\opencode\` subtree (after final push verified) | Folder absent |
 | led-l2-protocols build byproducts | `dist\`, `release-staging\` in the repo clone (gitignored) | Delete both folders | Absent; `git status` clean |
 | Bun (pre-existing on this laptop) | `%USERPROFILE%\.bun` | **Leave** unless owner wants it gone — predates plugin work | — |
 
