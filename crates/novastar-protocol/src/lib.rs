@@ -8,10 +8,15 @@
 //! codec (`scr` module) is **frozen with byte parity** against TS-oracle
 //! golden files: the real 18×2 wall base round-trips byte-identically,
 //! and chain/offset test layouts encode to the exact oracle bytes.
-//! Live USB session ops remain pending supervised hardware tests.
+//! The control-link frame codec (`frame` module: 20-byte overhead,
+//! byte-sum CRC init 0x5555, streaming decoder) is likewise frozen
+//! against oracle-generated golden frames. Live USB/serial session ops
+//! remain pending supervised hardware tests.
 
+pub mod frame;
 pub mod scr;
 
+pub use frame::{Ack, Decoder, DeviceType, Io, Packet, COMPUTER, REQUEST_HEAD, RESPONSE_HEAD};
 pub use scr::{ScrConfig, ScrRegion, ScreenRecord, StandardScreen};
 
 use protokit::{Error, Result};

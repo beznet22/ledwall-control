@@ -4,6 +4,23 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — NovaStar control-link frame codec frozen (offline, oracle sources) ✅
+- **Derived from `@novastar/codec` sources** (sourcemap extraction, led-l2-protocols node_modules):
+  20-byte overhead packet (head/ack/serno/src/dst/devtype/port/rcv/io/reserved/address/length/data),
+  CRC = byte-sum from offset 2 with init 0x5555. Golden frames generated offline with Bun
+  (`Packet.crc(pkt,true)` then `Packet.raw`) into `fixtures/novastar/frame-{read256,write4,response4}.bin`.
+  Subtlety caught by test: read *requests* carry no payload (length = requested count), so decode
+  sizes the frame by head+io, not by length alone.
+- **Implemented `novastar-protocol::frame`:** Packet encode/decode (constructor parity with goldens),
+  Ack/DeviceType/Io enums, streaming `Decoder` (preamble scan, split-frame assembly incl. split
+  header byte, CRC rejection + resync, computer-address filtering, multi-frame chunks).
+  USB transport facts also captured from `@novastar/usb` sources for the session slice
+  (VID 0x0483/PID 0x5720, FF/06/50 vendor interface, `USBC` 31-byte command block, SEND_PACKET 0xA2)
+  — recorded in ARCH App. E follow-up, not yet implemented.
+- **Tests:** novastar-protocol 15 passed; **workspace 66 passed**. No hardware/USB touched (live service).
+- **Next (post-service):** NovaStar session over USB (status read → plan diff) supervised; hotkey/Setup
+  load verification; ATEM oracle when switcher reachable in a non-service window.
+
 ## 2026-12-31 — Frontend hotkeys registered in shim (compile-verified, load deferred: live service)
 - **Core/plugin:** `preset_plan` action (preset → live-recall JSON: zone scene → source item,
   Wide item, border style) + `border_plan` action (validated 0..=5). Tests: core 20, plugin 10.
