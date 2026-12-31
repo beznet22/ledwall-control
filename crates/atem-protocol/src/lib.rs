@@ -14,7 +14,11 @@ pub mod commands;
 pub mod frame;
 pub mod session;
 
-pub use commands::{InputProperties, PreviewInputCommand, ProgramInputCommand, TallyBySource, VideoModeCommand};
+pub use commands::{
+    deserialize_streaming_stats, deserialize_streaming_status, serialize_auto_transition, serialize_cut,
+    serialize_dsk_on_air, serialize_input_properties, serialize_streaming, DownstreamKeyState, InputProperties,
+    PreviewInputCommand, ProgramInputCommand, StreamingDuration, TallyBySource, VideoModeCommand,
+};
 
 pub use session::{DatagramTransport, Event as AtemEvent, Session as AtemSession, SessionState};
 
@@ -93,15 +97,39 @@ impl VideoMode {
 }
 
 /// Streaming encoder state as reported by the switcher (§10.5).
-/// Field names mirror upstream `StreamingStatsCommand` surface;
-/// wire decoding lands with oracle fixtures.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StreamingStats {
     pub active: bool,
     pub bitrate_kbps: u32,
-    /// 0..=100 as reported by the device.
+    /// Raw `cacheUsed` value from SRSS as reported by the device
+    /// (upstream treats it as the cache percentage figure).
     pub cache_used_percent: u32,
     pub uptime_secs: u64,
+    /// Matched status from StRS (upstream StreamingStatus value).
+    pub state: StreamingState,
+    /// Matched error from StRS (upstream StreamingError value).
+    pub error: StreamingError,
+}
+
+/// Upstream `StreamingStatus` enum values (StRS bitfield decode).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum StreamingState {
+    #[default]
+    Idle,
+    Connecting,
+    Streaming,
+    Stopping,
+    Other(u16),
+}
+
+/// Upstream `StreamingError` enum values (StRS bitfield decode).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum StreamingError {
+    #[default]
+    None,
+    InvalidState,
+    Unknown,
+    Other(u16),
 }
 
 /// One switcher input (upstream: InPr/TlIn surface — names/tally only;
@@ -123,11 +151,26 @@ pub struct DskState {
     pub source_input: u8,
     pub rate: u16,
     pub tie: bool,
+    /// DskS live fields (V8 layout): transition in progress / by auto /
+    /// heading on-air, and frames remaining in the transition.
+    pub in_transition: bool,
+    pub is_auto: bool,
+    pub is_towards_on_air: bool,
+    pub remaining_frames: u8,
 }
 
 impl Default for DskState {
     fn default() -> Self {
-        DskState { on_air: false, source_input: 0, rate: 25, tie: true }
+        DskState {
+            on_air: false,
+            source_input: 0,
+            rate: 25,
+            tie: true,
+            in_transition: false,
+            is_auto: false,
+            is_towards_on_air: false,
+            remaining_frames: 0,
+        }
     }
 }
 

@@ -18,6 +18,13 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM transitions/DSK/streaming commands ported ✅
+- **New:** `DAut`/`DCut` transition serializes, `CDsL` DSK on-air, `DskS` state (V8 layout) with
+  state fields added to `DskState`, `StrR` streaming toggle, `SRSS` stats, `StRS` status with
+  upstream's exact bitfield loop (Stopping overrides Streaming; Idle bit breaks first), `SRST`
+  duration. `StreamingStats` gains typed state/error.
+- **Tests:** ATEM crate 22 passed; **workspace 94 passed**.
+
 ## 2026-12-31 — ATEM command subset ported (VidM, buses, TlSr, InPr) ✅
 - **`atem-protocol::commands`:** `CVdM`/`VidM` (wire values 27=1080p60 etc. added to `VideoMode`),
   `CPvI`/`PrvI` + `CPgI`/`PrgI` bus commands, `TlSr` tally-by-source, `InPr` deserialize +

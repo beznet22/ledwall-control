@@ -215,6 +215,154 @@ pub fn serialize_input_properties(
     RawCommand { name: *b"CInL", payload }
 }
 
+// ------------------------------------------------- Transitions / DSK on-air
+
+fn me_payload(mix_effect: u8) -> Vec<u8> {
+    let mut p = vec![0u8; 4];
+    p[0] = mix_effect;
+    p
+}
+
+/// `DAut` auto transition (write-only upstream).
+pub fn serialize_auto_transition(mix_effect: u8) -> RawCommand {
+    RawCommand { name: *b"DAut", payload: me_payload(mix_effect) }
+}
+
+/// `DCut` cut transition (write-only upstream).
+pub fn serialize_cut(mix_effect: u8) -> RawCommand {
+    RawCommand { name: *b"DCut", payload: me_payload(mix_effect) }
+}
+
+/// `CDsL` downstream-key on-air set.
+pub fn serialize_dsk_on_air(downstream_keyer_id: u8, on_air: bool) -> RawCommand {
+    let mut payload = vec![0u8; 4];
+    payload[0] = downstream_keyer_id;
+    payload[1] = u8::from(on_air);
+    RawCommand { name: *b"CDsL", payload }
+}
+
+/// `DskS` downstream-keyer state update (V8 layout, protocol >= 8.0.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DownstreamKeyState {
+    pub downstream_keyer_id: u8,
+    pub on_air: bool,
+    pub in_transition: bool,
+    pub is_auto: bool,
+    pub is_towards_on_air: bool,
+    pub remaining_frames: u8,
+}
+
+impl DownstreamKeyState {
+    pub fn deserialize(payload: &[u8]) -> Result<Self> {
+        need(payload, 6, "DskS")?;
+        Ok(Self {
+            downstream_keyer_id: payload[0],
+            on_air: payload[1] == 1,
+            in_transition: payload[2] == 1,
+            is_auto: payload[3] == 1,
+            is_towards_on_air: payload[4] == 1,
+            remaining_frames: payload[5],
+        })
+    }
+    pub fn apply_to_state(&self, state: &mut SwitcherState) -> bool {
+        match state.dsk.get_mut(self.downstream_keyer_id as usize) {
+            Some(dsk) => {
+                dsk.on_air = self.on_air;
+                dsk.in_transition = self.in_transition;
+                dsk.is_auto = self.is_auto;
+                dsk.is_towards_on_air = self.is_towards_on_air;
+                dsk.remaining_frames = self.remaining_frames;
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Streaming
+
+/// `StrR` streaming start/stop (write-only upstream).
+pub fn serialize_streaming(on: bool) -> RawCommand {
+    let mut payload = vec![0u8; 4];
+    payload[0] = u8::from(on);
+    RawCommand { name: *b"StrR", payload }
+}
+
+/// `SRSS` streaming stats update: u32BE encoding bitrate, u16BE cache used.
+pub fn deserialize_streaming_stats(payload: &[u8]) -> Result<(u32, u32)> {
+    need(payload, 6, "SRSS")?;
+    let bitrate = u32::from_be_bytes([payload[0], payload[1], payload[2], payload[3]]);
+    let cache = be16(payload, 4) as u32;
+    Ok((bitrate, cache))
+}
+
+/// `StRS` streaming status update with upstream's exact bitfield decode:
+/// error = first set enum value (InvalidState 1<<4, Unknown 1<<15);
+/// status loop breaks on everything except Streaming (so Stopping
+/// overrides Streaming when both bits ride along).
+pub fn deserialize_streaming_status(payload: &[u8]) -> Result<(crate::StreamingState, crate::StreamingError)> {
+    use crate::{StreamingError, StreamingState};
+    need(payload, 2, "StRS")?;
+    let raw = be16(payload, 0);
+    let error = if raw & (1u16 << 4) == (1u16 << 4) {
+        StreamingError::InvalidState
+    } else if raw & (1u16 << 15) == (1u16 << 15) {
+        StreamingError::Unknown
+    } else if raw == 0 {
+        StreamingError::None
+    } else {
+        StreamingError::Other(raw & ((1u16 << 4) | (1u16 << 15)))
+    };
+    // Upstream loop order: Idle(1), Connecting(2), Streaming(4), Stopping(32).
+    let mut state = StreamingState::Idle;
+    for (value, variant) in [
+        (1u16, StreamingState::Idle),
+        (2, StreamingState::Connecting),
+        (4, StreamingState::Streaming),
+        (32, StreamingState::Stopping),
+    ] {
+        if raw & value == value {
+            state = variant;
+            if variant != StreamingState::Streaming {
+                break;
+            }
+        }
+    }
+    if state == StreamingState::Idle && raw & !0b100111 != 0 {
+        state = StreamingState::Other(raw);
+    }
+    Ok((state, error))
+}
+
+/// `SRST` streaming duration (timecode): h/m/s/f/drop bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamingDuration {
+    pub hours: u8,
+    pub minutes: u8,
+    pub seconds: u8,
+    pub frames: u8,
+    pub drop_frame: bool,
+}
+
+impl StreamingDuration {
+    pub fn deserialize(payload: &[u8]) -> Result<Self> {
+        need(payload, 5, "SRST")?;
+        Ok(Self {
+            hours: payload[0],
+            minutes: payload[1],
+            seconds: payload[2],
+            frames: payload[3],
+            drop_frame: payload[4] != 0,
+        })
+    }
+    pub fn total_secs(&self) -> u64 {
+        self.hours as u64 * 3600 + self.minutes as u64 * 60 + self.seconds as u64
+    }
+    pub fn apply_to_state(&self, state: &mut SwitcherState) {
+        state.streaming.uptime_secs = self.total_secs();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,6 +419,54 @@ mod tests {
         assert_eq!(s.program_input, Some(1));
         assert_eq!(s.preview_input, Some(2));
         assert!(TallyBySource::deserialize(&[0, 3, 0, 1, 1]).is_err());
+    }
+
+    #[test]
+    fn transition_and_dsk_serialize() {
+        let raw = serialize_auto_transition(0);
+        assert_eq!(raw.name, *b"DAut");
+        assert_eq!(raw.payload, vec![0, 0, 0, 0]);
+        let raw = serialize_cut(1);
+        assert_eq!(raw.name, *b"DCut");
+        assert_eq!(raw.payload, vec![1, 0, 0, 0]);
+        let raw = serialize_dsk_on_air(1, true);
+        assert_eq!(raw.name, *b"CDsL");
+        assert_eq!(raw.payload, vec![1, 1, 0, 0]);
+
+        let mut s = SwitcherState::default();
+        let st = DownstreamKeyState::deserialize(&[1, 1, 0, 1, 0, 12]).unwrap();
+        assert!(st.apply_to_state(&mut s));
+        assert!(s.dsk[1].on_air && s.dsk[1].is_auto && s.dsk[1].remaining_frames == 12);
+        assert!(!DownstreamKeyState::deserialize(&[1, 1]).unwrap_err().to_string().is_empty());
+        let st9 = DownstreamKeyState::deserialize(&[9, 1, 0, 0, 0, 0]).unwrap();
+        assert!(!st9.apply_to_state(&mut s));
+    }
+
+    #[test]
+    fn streaming_commands_decode() {
+        use crate::{StreamingError, StreamingState};
+        let on = serialize_streaming(true);
+        assert_eq!(on.name, *b"StrR");
+        assert_eq!(on.payload, vec![1, 0, 0, 0]);
+
+        let (bitrate, cache) = deserialize_streaming_stats(&[0, 0, 0x1C, 0x40, 0, 54]).unwrap();
+        assert_eq!((bitrate, cache), (7232, 54));
+
+        // Idle, Connecting, Streaming, Streaming+Stopping(0x24), error bit 4.
+        assert_eq!(deserialize_streaming_status(&[0, 0]).unwrap().0, StreamingState::Idle);
+        assert_eq!(deserialize_streaming_status(&[0, 2]).unwrap().0, StreamingState::Connecting);
+        assert_eq!(deserialize_streaming_status(&[0, 4]).unwrap().0, StreamingState::Streaming);
+        assert_eq!(deserialize_streaming_status(&[0, 0x24]).unwrap().0, StreamingState::Stopping);
+        let (_, err) = deserialize_streaming_status(&[0, (1u16 << 4) as u8 | 4]).unwrap();
+        assert_eq!(err, StreamingError::InvalidState);
+        // Idle bit wins over Streaming when both set (upstream loop breaks).
+        assert_eq!(deserialize_streaming_status(&[0, 5]).unwrap().0, StreamingState::Idle);
+
+        let dur = StreamingDuration::deserialize(&[1, 30, 15, 0, 0]).unwrap();
+        assert_eq!(dur.total_secs(), 5415);
+        let mut s = SwitcherState::default();
+        dur.apply_to_state(&mut s);
+        assert_eq!(s.streaming.uptime_secs, 5415);
     }
 
     #[test]
