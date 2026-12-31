@@ -18,6 +18,13 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2027-01-01 — Update-check evaluation logic ✅
+- **Core:** `core::update` semver-ish parse/compare (v-prefix, missing components, suffixes
+  ignored). **Plugin:** `update_evaluate {latest}` returns current/latest/available + the
+  Advanced-gated `enabled` flag from settings. No network fetch yet (TLS dep decision deferred
+  to the updater slice; manual apply after OBS restart per ARCH §15).
+- Tests: core update + plugin action; **workspace 115 passed**.
+
 ## 2027-01-01 — ATEM lock commands + still-upload init ✅
 - **New:** `LOCK` serialize, `LKST`/`LKOB` deserialize (media-pool lock protocol preceding FTSD
   uploads), `still_upload_init` (store 0, mode 1 per upstream still upload). ATEM crate 31 passed;

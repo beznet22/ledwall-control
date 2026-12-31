@@ -6,7 +6,10 @@ pub mod builder;
 pub mod catalogue;
 pub mod settings;
 pub mod sync;
+pub mod update;
 pub mod zones;
+
+pub use update::{is_newer, parse_version};
 
 pub use sync::{evaluate_sync, SyncReport};
 

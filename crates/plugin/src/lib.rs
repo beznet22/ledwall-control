@@ -623,6 +623,19 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
             );
             serde_json::json!({ "ok": report.ok, "issues": report.issues }).to_string()
         }
+        // Pure evaluation only: given a `latest` version string (fetched
+        // by a later updater slice), report availability. No network here.
+        "update_evaluate" => {
+            let latest = args.get("latest").and_then(|v| v.as_str()).unwrap_or("");
+            let current = env!("CARGO_PKG_VERSION");
+            serde_json::json!({
+                "current": current,
+                "latest": latest,
+                "update_available": core::update::is_newer(current, latest),
+                "enabled": (*h).settings.update_check,
+            })
+            .to_string()
+        }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -986,6 +999,22 @@ mod tests {
         assert!(ok.contains("\"ok\":true"), "ok case: {ok}");
         let bad = run(r#"{"profile_width":1920,"profile_height":1080,"fps_num":30,"fps_den":1,"wall_width":2304,"wall_height":512,"edid_override":false}"#);
         assert!(bad.contains("\"ok\":false") && bad.contains("canvas") && bad.contains("EDID"), "bad case: {bad}");
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn update_evaluate_action() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let run = |args: &str| -> String {
+            let a = CString::new("update_evaluate").unwrap();
+            let g = CString::new(args).unwrap();
+            let out = unsafe { lw_on_action(h, a.as_ptr(), g.as_ptr()) };
+            let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+            unsafe { lw_free_string(out) };
+            s
+        };
+        assert!(run(r#"{"latest":"99.0.0"}"#).contains("\"update_available\":true"));
+        assert!(run(r#"{"latest":"0.0.1"}"#).contains("\"update_available\":false"));
         unsafe { lw_destroy(h) };
     }
 
