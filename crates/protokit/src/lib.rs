@@ -83,11 +83,15 @@ fn redact_rtmp_url(url: &str) -> String {
     }
     if let Some(scheme_end) = s.find("://") {
         let host_start = scheme_end + 3;
+        // Path form is /<app>/<stream-key>… — keep scheme+host+app, mask the rest.
         if let Some(app_slash) = s[host_start..].find('/') {
-            let key_start = host_start + app_slash + 1;
-            if key_start < s.len() && !s[key_start..].contains('/') {
-                s.truncate(key_start);
-                s.push_str("REDACTED");
+            let app_start = host_start + app_slash + 1;
+            if let Some(key_slash) = s[app_start..].find('/') {
+                let key_start = app_start + key_slash + 1;
+                if key_start < s.len() {
+                    s.truncate(key_start);
+                    s.push_str("REDACTED");
+                }
             }
         }
     }
