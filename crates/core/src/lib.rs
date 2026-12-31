@@ -5,7 +5,10 @@
 pub mod builder;
 pub mod catalogue;
 pub mod settings;
+pub mod sync;
 pub mod zones;
+
+pub use sync::{evaluate_sync, SyncReport};
 
 pub use catalogue::{Catalogue, CabinetModel, LayoutPreset};
 pub use settings::{LayoutChoice, Settings, SourceKind, SETTINGS_SCHEMA};

@@ -18,6 +18,13 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — Sync Check (canvas/fps/EDID vs wall size) ✅
+- **Core:** `core::sync::evaluate_sync` pure logic (canvas mismatch, fps != 60/1, EDID off/unknown
+  reported as issues). **Plugin:** `sync_check` action (wall size falls back to settings layout).
+- **Shim:** EDID-tab Sync check button reads profile config (`BaseCX/BaseCY/FPS*` via
+  `config_get_int`), EDID override flag from helper status, evaluates via core, lists issues or OK.
+- Tests: core sync 3, plugin action; **workspace 112 passed**; shim compiles.
+
 ## 2026-12-31 — Packaging regression after tab additions ✅
 - `scripts/package.ps1` full build green again (installer + payload incl. helper beside DLL);
   zip SHA256SUMS regenerated; `dumpbin /exports` still exactly the 8 OBS module entry points.

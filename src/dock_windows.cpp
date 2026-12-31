@@ -9,6 +9,7 @@
 #include <obs-module.h>
 
 #include <util/bmem.h>
+#include <util/config-file.h>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -176,6 +177,66 @@ void on_edid_status()
 	const int code = run_helper({"status"}, false, out);
 	if (edid_label) {
 		edid_label->setText(out.isEmpty() ? QStringLiteral("helper exit %1").arg(code) : summarize_helper_json(out));
+	}
+}
+
+void on_sync_check()
+{
+	// EDID override state from helper status (matched device).
+	QString helper_out;
+	run_helper({"status"}, false, helper_out);
+	QJsonValue edid_override; // null when unknown
+	const QJsonObject hobj = QJsonDocument::fromJson(helper_out.toUtf8()).object();
+	for (const QJsonValue &d : hobj.value("devices").toArray()) {
+		const QJsonObject dev = d.toObject();
+		if (dev.value("matched").toBool()) {
+			edid_override = dev.value("override_on");
+			break;
+		}
+	}
+	// Profile video settings from the frontend profile config.
+	config_t *cfg = obs_frontend_get_profile_config();
+	auto get_int = [&](const char *key) -> int {
+		return cfg ? (int)config_get_int(cfg, "Video", key) : 0;
+	};
+	int fps_num = get_int("FPSNum");
+	int fps_den = get_int("FPSDen");
+	if (fps_num <= 0) {
+		fps_num = get_int("FPSCommon");
+		fps_den = 1;
+	}
+	QJsonObject args;
+	args["profile_width"] = get_int("BaseCX");
+	args["profile_height"] = get_int("BaseCY");
+	args["fps_num"] = fps_num;
+	args["fps_den"] = fps_den;
+	args["wall_width"] = width_spin ? width_spin->value() : 2304;
+	args["wall_height"] = height_spin ? height_spin->value() : 512;
+	if (!edid_override.isNull()) {
+		args["edid_override"] = edid_override.toBool();
+	}
+	void *handle = ledwall_core_handle();
+	if (!handle) {
+		return;
+	}
+	const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
+	char *result = lw_on_action(handle, "sync_check", json.constData());
+	if (!result) {
+		return;
+	}
+	const QString text = QString::fromUtf8(result);
+	lw_free_string(result);
+	const QJsonObject report = QJsonDocument::fromJson(text.toUtf8()).object();
+	if (edid_label) {
+		if (report.value("ok").toBool()) {
+			edid_label->setText(obs_module_text("LEDWallControl.SyncOk"));
+		} else {
+			QStringList lines;
+			for (const QJsonValue &issue : report.value("issues").toArray()) {
+				lines << ("• " + issue.toString());
+			}
+			edid_label->setText(lines.join("\n"));
+		}
 	}
 }
 
@@ -509,6 +570,9 @@ void create_ledwall_dock()
 	auto *edid_apply_btn = new QPushButton(obs_module_text("LEDWallControl.EDIDApply"), edid_tab);
 	QObject::connect(edid_apply_btn, &QPushButton::clicked, edid_tab, []() { on_edid_apply_or_reset(true); });
 	edid_layout->addWidget(edid_apply_btn);
+	auto *sync_btn = new QPushButton(obs_module_text("LEDWallControl.SyncCheck"), edid_tab);
+	QObject::connect(sync_btn, &QPushButton::clicked, &on_sync_check);
+	edid_layout->addWidget(sync_btn);
 	auto *edid_reset_btn = new QPushButton(obs_module_text("LEDWallControl.EDIDReset"), edid_tab);
 	QObject::connect(edid_reset_btn, &QPushButton::clicked, edid_tab, []() { on_edid_apply_or_reset(false); });
 	edid_layout->addWidget(edid_reset_btn);

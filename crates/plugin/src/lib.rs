@@ -608,6 +608,21 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
             }
             (*h).remote.status_json()
         }
+        "sync_check" => {
+            let layout = (*h).settings.layout.as_ref();
+            let wall_w = args.get("wall_width").and_then(|v| v.as_u64()).map(|v| v as u32).unwrap_or_else(|| layout.map(|l| l.screen_width).unwrap_or(2304));
+            let wall_h = args.get("wall_height").and_then(|v| v.as_u64()).map(|v| v as u32).unwrap_or_else(|| layout.map(|l| l.screen_height).unwrap_or(512));
+            let report = core::sync::evaluate_sync(
+                args.get("profile_width").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
+                args.get("profile_height").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
+                args.get("fps_num").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
+                args.get("fps_den").and_then(|v| v.as_u64()).unwrap_or(1) as u32,
+                wall_w,
+                wall_h,
+                args.get("edid_override").and_then(|v| v.as_bool()),
+            );
+            serde_json::json!({ "ok": report.ok, "issues": report.issues }).to_string()
+        }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -953,6 +968,24 @@ mod tests {
         assert!(st.contains("session started by tech-1") || st.contains("consent allow_actions=true"));
         let st = run("remote_session_stop", "{}");
         assert!(st.contains("\"active\":false") && st.contains("session stopped"));
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn sync_check_action() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let run = |args: &str| -> String {
+            let a = CString::new("sync_check").unwrap();
+            let g = CString::new(args).unwrap();
+            let out = unsafe { lw_on_action(h, a.as_ptr(), g.as_ptr()) };
+            let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+            unsafe { lw_free_string(out) };
+            s
+        };
+        let ok = run(r#"{"profile_width":2304,"profile_height":512,"fps_num":60,"fps_den":1,"wall_width":2304,"wall_height":512,"edid_override":true}"#);
+        assert!(ok.contains("\"ok\":true"), "ok case: {ok}");
+        let bad = run(r#"{"profile_width":1920,"profile_height":1080,"fps_num":30,"fps_den":1,"wall_width":2304,"wall_height":512,"edid_override":false}"#);
+        assert!(bad.contains("\"ok\":false") && bad.contains("canvas") && bad.contains("EDID"), "bad case: {bad}");
         unsafe { lw_destroy(h) };
     }
 
