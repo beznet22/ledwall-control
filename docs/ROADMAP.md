@@ -25,4 +25,5 @@ Per-slice invariants (ARCHITECTURE.md §17): full installer asset + SHA-256 per 
 in-plugin updater from 0.1 · forward-only settings migration · prior versions stay
 downloadable for rollback · scoped parity/supervised-hardware gates per slice.
 
-**Current focus:** M0 environment audit + spikes (see PROGRESS.md).
+**Current focus:** v0.1 Wall Builder — offline slices landed (installer, builder, dock, hotkeys,
+catalogue, settings); remaining exit items are post-service rehearsals (see [V01-EXIT-GATE.md](V01-EXIT-GATE.md)).

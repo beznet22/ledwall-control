@@ -4,6 +4,11 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — v0.1 exit-gate checklist written (`docs/V01-EXIT-GATE.md`)
+- Every ARCH §17 v0.1 scope item mapped to evidence or an explicit post-service verification owed
+  (fresh-machine rehearsal, live Apply click-path, hotkey runtime check, EDID elevated rehearsal).
+  ROADMAP current-focus updated. No code change in this entry.
+
 ## 2026-12-31 — Catalogue preset picker on Wall tab ✅ (compile-verified)
 - **Plugin action `catalogue_list`:** seed presets with resolved screen sizes + verified/favourite
   flags (18x2=2304x512, 9x1=1152x256, ...). Plugin tests 11 passed.
