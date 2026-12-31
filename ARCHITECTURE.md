@@ -77,31 +77,64 @@ Stream topology: `ATEM program → ATEM encoder → RTMP(S)` (plugin-controlled)
 
 ```
 led-wall-control/
-  Cargo.toml                 # workspace
-  ARCHITECTURE.md            # this file
-  README.md
-  docs/led-wall-control-obs-plugin-plan.md
+  # --- typical OBS plugin skeleton (obs-plugintemplate layout, §3.1) ---
+  CMakeLists.txt             # MODULE library `led-wall-control` (shim objects + Rust staticlib)
+  CMakePresets.json
+  buildspec.json             # name/displayName/version/author + pinned deps (OBS 33.0.3, obs-deps, Qt6 ≥6.10) + mac bundleId / windowsApp UUID
+  cmake/
+    common/                  # bootstrap, buildspec_common, compiler_common, helpers_common, osconfig, ccache, buildnumber
+    windows/                 # compilerconfig, defaults, helpers, buildspec + resources/resource.rc.in
+    macos/                   # compilerconfig, defaults, helpers, buildspec, xcode + resources/(pkgproj, distribution)
+    linux/                   # compilerconfig, defaults, helpers
+  src/                       # C++ shim only (§5): plugin-main.cpp (module entry points),
+    plugin-support.h         #   generated from plugin-support.h.in (template pattern)
+    dock_windows.cpp/.h      #   Qt widgets from forms/*.ui (AUTOMOC/AUTOUIC/AUTORCC on)
+    forms/*.ui  resources.qrc
+  data/
+    locale/en-US.ini         # obs_module_text strings (§D.2); more locales later
+  .github/
+    workflows/               # push, pr-pull, dispatch, build-project, check-format (template set, adapted: cargo + cmake presets)
+    actions/  scripts/       # per-OS build scripts (template pattern)
+  LICENSE  .gitignore  .clang-format  .editorconfig
+  # --- Rust workspace (all logic) ---
+  Cargo.toml                 # workspace root (coexists with CMake root)
   crates/
     protokit/                # shared: logging/redaction, error types (internal)
     atem-protocol/           # §10  ATEM daemon protocol (port of sofie-atem-connection core)
     novastar-protocol/       # §11  NovaStar control-link (clean-room, golden parity)
     edid-core/               # §9.1 EDID block generator (byte-parity with edid_override.ts)
     ledwall-core/            # §6   plugin logic: settings, catalogue, builder, sync, stream mgr
-    ledwall-plugin/          # cdylib: libobs module glue (Rust side of §5)
+    ledwall-plugin/          # staticlib: libobs module glue (Rust side of §5), linked into the CMake MODULE target
     ledwall-helper/          # §9.2 one-shot elevated EDID helper (per-OS backends)
     ledwall-installer/       # §15  standalone cross-platform installer
     ledwall-testkit/         # dev-only: fake ATEM daemon, fake serial, fixture loaders
-  shim/                      # §5   C++ Qt shim (CMake, OBS plugin template toolchain)
-    CMakeLists.txt
-    src/plugin_main.cpp  dock_windows.cpp  ui/*.ui
+  ARCHITECTURE.md            # this file
+  README.md
+  docs/led-wall-control-obs-plugin-plan.md
   fixtures/                  # scrubbed golden vectors (App. A captures; no secrets)
     atem/  novastar/  edid/
-  xtask/                     # cargo xtask: build OBS deps discovery, packaging, checksums
+  xtask/                     # cargo xtask: packaging, checksums (CMake/CI own deps discovery via buildspec)
 ```
 
-Dependency rule: `ledwall-plugin` → `ledwall-core` → protocol crates; shim links the Rust
-staticlib; helper/installer depend only on `edid-core`/shared crates as needed. Protocol
-crates must never depend on libobs or Qt (headless-testable).
+Dependency rule: `ledwall-plugin` (staticlib) → `ledwall-core` → protocol crates; the CMake
+MODULE target links the Rust staticlib plus `OBS::libobs`/`OBS::obs-frontend-api`/Qt6
+(template options `ENABLE_FRONTEND_API`/`ENABLE_QT` ON); helper/installer depend only on
+`edid-core`/shared crates as needed. Protocol crates must never depend on libobs or Qt
+(headless-testable).
+
+### 3.1 Typical OBS plugin structure today vs. ours (fact-checked)
+Audited against `obsproject/obs-plugintemplate` (master) and `obsproject/obs-websocket`
+(master) — the reference implementations a reviewer would compare against:
+
+| Typical structure (template/obs-websocket) | Ours | Deviation & why |
+|---|---|---|
+| Root `CMakeLists.txt` + `CMakePresets.json` + `buildspec.json`; `cmake/common` + per-OS `cmake/{windows,macos,linux}` helpers/resources | **Adopted as-is** (tree above) | Template is CMake-first; ours adds the Cargo workspace beside it, not instead of it. |
+| `buildspec.json` pins obs-studio/prebuilt/qt6 versions+hashes per platform — **template master still pins OBS 31.1.1** | Pin **OBS 33.0.3** obs-deps + Qt ≥6.10 hashes in Phase 0 (do not copy template master's stale pins) | Target is OBS 33 only (§5.2). |
+| `src/plugin-main.c` owns module macros; `plugin-support.h` generated from `.in`; `src/forms/*.ui` + `resources.qrc` (obs-websocket pattern); `AUTOMOC/AUTOUIC/AUTORCC` | Adopted: `src/plugin-main.cpp` shim owns entry points, `.ui` layouts (§5.2) | Rust logic behind the §5.3 C ABI instead of C++ logic. |
+| Single `add_library(... MODULE)`, `OUTPUT_NAME` = plugin name; install layout `<plugin>/<plugin>.dll`+`data/` (OBS 33 new layout, §15) | Adopted: one MODULE target `led-wall-control` = shim objects + Rust staticlib | Single loadable artifact, name matches folder (OBS 33 loader requirement). |
+| `data/locale/<locale>.ini` localisation tables | Adopted (`en-US.ini` first) | `obs_module_text` (§D.2). |
+| `.github/workflows/{push,pr-pull,dispatch,build-project,check-format}` + `.github/{actions,scripts}`; CI artifacts = simple archives; semver tag → draft release with generated installers (template) | Adopted workflow set, adapted: build-project runs `cargo build` (staticlib) **then** CMake presets per OS | Deviation: standalone Rust installer (§15, D18) ships as the release installer instead of template-generated CPack/Packages installers; template's macOS pkgproj/signing machinery is reused only if notarization is adopted. |
+| Format tooling (`.clang-format`, cmake-format/gersemi, editorconfig) | Adopted for `src/`+`cmake/`; `rustfmt`/`clippy` for crates | Two toolchains, two formatters — checked in CI `check-format` equivalent. |
 
 ---
 
@@ -122,8 +155,11 @@ crates must never depend on libobs or Qt (headless-testable).
 ## 5. OBS plugin integration & C++ shim ABI
 
 ### 5.1 Module lifecycle
-- Rust cdylib exports the libobs module symbols via the bindings crate; `obs_module_load`
-  registers: frontend event callback, dock (via shim), frontend hotkeys (§8), settings load.
+- The shim's `src/plugin-main.cpp` (typical template layout, §3.1) owns the module entry
+  points (`obs_module_load` / `obs_module_post_load` / `obs_module_unload` with
+  `OBS_DECLARE_MODULE` + plugin-support macros) and forwards into Rust (`lw_create` /
+  `lw_destroy`, §5.3) — the single MODULE library is shim objects + Rust staticlib (§3);
+  Rust registers: frontend event callback, dock (via shim), frontend hotkeys (§8), settings load.
   Full verified API surface (OBS 33.0.3 headers) and the reuse map: **Appendix D** — if an
   equivalent exists there, it is used; nothing in D.3 is reimplemented.
 - `obs_module_unload` stops workers, closes links, removes hotkeys. No work may outlive unload.
