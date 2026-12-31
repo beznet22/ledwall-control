@@ -18,6 +18,16 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM upload driver (FTCD→FTFD+chunks→FTDC) ✅
+- **`atem-protocol::upload`:** `UploadDriver` state machine (Ready→Transferring→Finished) ported
+  from upstream `DataTransferUploadBuffer` chunk logic: description first on initial FTCD,
+  chunk size floored to multiple of 8, tail shortening, RLE-header boundary avoidance
+  (`0xFEFE…` checks at −8/−16), FTDC completion, FTDE Retry (restart via init) / NotFound abort,
+  min-chunk rejection. `run_upload` drives it over a session with a poll budget.
+- **Tests:** driver unit tests (description+chunk order, flooring/tail, RLE boundary, retry,
+  complete, errors). ATEM crate 29 passed; **workspace 101 passed**. Lock/queue layer and RLE
+  encoding remain session-slice work; oracle confirmation post-service.
+
 ## 2026-12-31 — ATEM media/DataTransfer commands ported ✅
 - **New:** `FTSD` upload request, `FTFD` file description (212B, raw 16-byte hash instead of
   upstream base64 string), `FTDa` data chunk ser/de, `FTUA` ack, `FTCD` upload-continue parse,

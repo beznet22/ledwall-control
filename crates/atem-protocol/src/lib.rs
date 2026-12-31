@@ -14,6 +14,9 @@ pub mod commands;
 pub mod frame;
 pub mod session;
 pub mod udp;
+pub mod upload;
+
+pub use upload::{run_upload, UploadDriver, UploadState};
 
 pub use commands::{
     deserialize_data_transfer_ack, deserialize_data_transfer_data, deserialize_data_transfer_upload_continue,
