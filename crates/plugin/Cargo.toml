@@ -13,4 +13,5 @@ crate-type = ["staticlib", "rlib"]
 protokit = { path = "../protokit" }
 core = { path = "../core" }
 atem-protocol = { path = "../atem-protocol" }
+novastar-protocol = { path = "../novastar-protocol" }
 serde_json = "1"

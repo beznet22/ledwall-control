@@ -19,6 +19,9 @@ use core::builder::{build_plan, generate_collection};
 use core::settings::SourceKind;
 
 const TEMPLATE: &str = include_str!("../../../fixtures/templates/LED_18x2_2304x512_RGB_v3_fixed.json");
+/// Embedded NovaStar base screen config (the real 18x2 wall `.scr` from
+/// fixtures) — template for offline plans until live USB read lands.
+const WALL_SCR: &[u8] = include_bytes!("../../../fixtures/novastar/aowe_f500_screen.scr");
 
 /// ABI version string the shim checks at load (`lw_shim_version`).
 pub const ABI_VERSION: &str = "ledwall-abi-v1";
@@ -470,6 +473,45 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 }
             }
         },
+        "novastar_status" => match novastar_protocol::ScrConfig::decode(WALL_SCR) {
+            Ok(scr) => match scr.standard_screen() {
+                Some(s) => serde_json::json!({
+                    "source": "embedded_template",
+                    "version": scr.version(),
+                    "cols": s.cols, "rows": s.rows,
+                    "regions": s.regions.len(),
+                    "width_px": s.cols as u32 * 128, "height_px": s.rows as u32 * 256,
+                })
+                .to_string(),
+                None => "error: embedded template has no standard screen".to_string(),
+            },
+            Err(e) => format!("error: embedded template decode: {e}"),
+        },
+        "novastar_plan" => {
+            let width = args.get("width").and_then(|v| v.as_u64()).unwrap_or(2304) as u32;
+            let height = args.get("height").and_then(|v| v.as_u64()).unwrap_or(512) as u32;
+            let cols = (width / 128).max(1);
+            let rows = (height / 256).max(1);
+            let layout = novastar_protocol::GridLayout { cols, rows, cabinet_width: 128, cabinet_height: 256, sender: 0, port: 0 };
+            match novastar_protocol::ScrConfig::decode(WALL_SCR) {
+                Ok(base) => match layout.plan_with_scr(&base, "plugin-plan") {
+                    Ok(plan) => {
+                        // Roundtrip-verify our own bytes before reporting success.
+                        let ok = novastar_protocol::ScrConfig::decode(&plan.scr_bytes)
+                            .map(|s| s.standard_screen().map(|v| v.regions.len() == plan.cabinets.len()).unwrap_or(false))
+                            .unwrap_or(false);
+                        serde_json::json!({
+                            "cols": cols, "rows": rows, "cabinets": plan.cabinets.len(),
+                            "scr_len": plan.scr_bytes.len(), "frozen": plan.scr_bytes_frozen,
+                            "roundtrip_ok": ok,
+                        })
+                        .to_string()
+                    }
+                    Err(e) => format!("error: novastar plan: {e}"),
+                },
+                Err(e) => format!("error: embedded template decode: {e}"),
+            }
+        }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -747,6 +789,26 @@ mod tests {
         // Configure without a connection fails before any lookup/send.
         let cfg = run("stream_configure", r#"{"ref":"youtube","url":"rtmps://x/live"}"#);
         assert!(cfg.contains("not connected") && !cfg.contains("TESTKEY"));
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn novastar_status_and_plan_actions() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let run = |action: &str, args: &str| -> String {
+            let a = CString::new(action).unwrap();
+            let g = CString::new(args).unwrap();
+            let out = unsafe { lw_on_action(h, a.as_ptr(), g.as_ptr()) };
+            let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+            unsafe { lw_free_string(out) };
+            s
+        };
+        let st = run("novastar_status", "{}");
+        assert!(st.contains("\"regions\":36") && st.contains("\"cols\":18"), "status: {st}");
+        let plan = run("novastar_plan", r#"{"width":1152,"height":256}"#);
+        assert!(plan.contains("\"cabinets\":9") && plan.contains("\"roundtrip_ok\":true"), "plan: {plan}");
+        let plan2 = run("novastar_plan", r#"{"width":2304,"height":512}"#);
+        assert!(plan2.contains("\"cabinets\":36"));
         unsafe { lw_destroy(h) };
     }
 

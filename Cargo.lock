@@ -142,6 +142,7 @@ version = "0.1.0"
 dependencies = [
  "atem-protocol",
  "core",
+ "novastar-protocol",
  "protokit",
  "serde_json",
 ]

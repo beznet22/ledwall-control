@@ -38,6 +38,7 @@ QLabel *atem_label = nullptr;
 QSpinBox *atem_input_spin = nullptr;
 QLineEdit *stream_url_edit = nullptr;
 QLineEdit *stream_key_edit = nullptr;
+QLabel *novastar_label = nullptr;
 QLabel *setup_label = nullptr;
 QTabWidget *tabs_widget = nullptr;
 QComboBox *preset_combo = nullptr;
@@ -529,6 +530,65 @@ void create_ledwall_dock()
 	atem_layout->addLayout(atem_form);
 	atem_tab->setLayout(atem_layout);
 	tabs->addTab(atem_tab, obs_module_text("LEDWallControl.ATEMTab"));
+
+	// NovaStar tab (v0.3/0.4 start): embedded-template status + offline plan.
+	// Live CMS130 USB read lands post-service; nothing here touches USB.
+	auto *nova_tab = new QWidget(tabs);
+	auto *nova_layout = new QVBoxLayout(nova_tab);
+	auto *nova_help = new QLabel(obs_module_text("LEDWallControl.NovaHelp"), nova_tab);
+	nova_help->setWordWrap(true);
+	nova_layout->addWidget(nova_help);
+	novastar_label = new QLabel(obs_module_text("LEDWallControl.CoreStarting"), nova_tab);
+	novastar_label->setWordWrap(true);
+	nova_layout->addWidget(novastar_label);
+	auto call_nova = [](const char *action, const QJsonObject &args) {
+		void *handle = ledwall_core_handle();
+		if (!handle || !novastar_label) {
+			return;
+		}
+		const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
+		char *result = lw_on_action(handle, action, json.constData());
+		if (!result) {
+			return;
+		}
+		const QString text = QString::fromUtf8(result);
+		lw_free_string(result);
+		const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
+		if (!doc.isObject()) {
+			novastar_label->setText(text.left(300));
+			return;
+		}
+		const QJsonObject o = doc.object();
+		if (o.contains("regions")) {
+			novastar_label->setText(QStringLiteral("Template wall: %1x%2 (%3 cabinets, %4x%5 px, scr v%6)")
+							.arg(o.value("cols").toInt())
+							.arg(o.value("rows").toInt())
+							.arg(o.value("regions").toInt())
+							.arg(o.value("width_px").toInt())
+							.arg(o.value("height_px").toInt())
+							.arg(o.value("version").toInt()));
+		} else {
+			novastar_label->setText(QStringLiteral("Plan: %1x%2 = %3 cabinets, .scr %4 bytes, roundtrip %5")
+							.arg(o.value("cols").toInt())
+							.arg(o.value("rows").toInt())
+							.arg(o.value("cabinets").toInt())
+							.arg(o.value("scr_len").toInt())
+							.arg(o.value("roundtrip_ok").toBool() ? "OK" : "FAILED"));
+		}
+	};
+	auto *nova_status_btn = new QPushButton(obs_module_text("LEDWallControl.NovaStatus"), nova_tab);
+	QObject::connect(nova_status_btn, &QPushButton::clicked, nova_tab, [call_nova]() { call_nova("novastar_status", QJsonObject{}); });
+	nova_layout->addWidget(nova_status_btn);
+	auto *nova_plan_btn = new QPushButton(obs_module_text("LEDWallControl.NovaPlan"), nova_tab);
+	QObject::connect(nova_plan_btn, &QPushButton::clicked, nova_tab, [call_nova]() {
+		QJsonObject args;
+		args["width"] = width_spin ? width_spin->value() : 2304;
+		args["height"] = height_spin ? height_spin->value() : 512;
+		call_nova("novastar_plan", args);
+	});
+	nova_layout->addWidget(nova_plan_btn);
+	nova_tab->setLayout(nova_layout);
+	tabs->addTab(nova_tab, obs_module_text("LEDWallControl.NovaTab"));
 
 	status_label = new QLabel(obs_module_text("LEDWallControl.CoreStarting"), dock);
 	status_label->setWordWrap(true);

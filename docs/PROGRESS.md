@@ -18,6 +18,13 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — NovaStar tab (template status + offline plan, no USB) ✅
+- **Plugin:** `novastar_status` decodes the embedded real-wall `.scr` (36 regions, 18x2);
+  `novastar_plan` builds a layout for the Wall size via the frozen codec and roundtrip-verifies
+  its own bytes before reporting. Plugin tests 14 passed; workspace 106.
+- **Shim:** NovaStar tab with status/plan buttons (plan follows Wall-tab spins); help text states
+  live USB read is a later update. No USB touched (live service). Shim compiles clean.
+
 ## 2026-12-31 — OS credential store + stream_configure ✅
 - **`protokit::credstore`:** `CredentialStore` trait; Windows impl via Credential Manager
   (`keyring` crate, service `ledwall-control`), reference-name validation, empty-secret refusal;
