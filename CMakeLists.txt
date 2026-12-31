@@ -4,7 +4,7 @@
 # (crates/plugin), built by cargo and linked here. Buildspec dependency
 # pins (OBS 33.0.3 / obs-deps / Qt >= 6.10) are fetched per buildspec.json
 # by the template bootstrap in CI; local dev follows the template wiki.
-cmake_minimum_required(VERSION 3.28...3.30)
+cmake_minimum_required(VERSION 3.28)
 project(ledwall-control VERSION 0.1.0 LANGUAGES CXX)
 
 option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" ON)
@@ -17,13 +17,18 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Core)
 # --- Rust staticlib (crates/plugin) built by cargo ---
 find_program(CARGO_EXE cargo REQUIRED)
 set(RUST_PROFILE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/target/$<IF:$<CONFIG:Debug>,debug,release>)
+if(WIN32)
+  set(RUST_LIB ${RUST_PROFILE_DIR}/plugin.lib)
+else()
+  set(RUST_LIB ${RUST_PROFILE_DIR}/libplugin.a)
+endif()
 add_custom_command(
-  OUTPUT ${RUST_PROFILE_DIR}/plugin.lib ${RUST_PROFILE_DIR}/libplugin.a
+  OUTPUT ${RUST_LIB}
   COMMAND ${CARGO_EXE} build -p plugin $<IF:$<CONFIG:Debug>,,--release>
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
   COMMENT "Building Rust staticlib (plugin crate)"
   VERBATIM)
-add_custom_target(ledwall_rust DEPENDS ${RUST_PROFILE_DIR}/plugin.lib ${RUST_PROFILE_DIR}/libplugin.a)
+add_custom_target(ledwall_rust DEPENDS ${RUST_LIB})
 
 add_library(ledwall-control MODULE
   src/plugin-main.cpp
@@ -36,8 +41,7 @@ target_link_libraries(ledwall-control PRIVATE
   OBS::obs-frontend-api
   Qt6::Core
   Qt6::Widgets
-  ${RUST_PROFILE_DIR}/plugin.lib
-  ${RUST_PROFILE_DIR}/libplugin.a)
+  ${RUST_LIB})
 
 set_target_properties(ledwall-control PROPERTIES
   OUTPUT_NAME ledwall-control

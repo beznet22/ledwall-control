@@ -5,7 +5,6 @@
 #include <obs-frontend-api.h>
 
 #include "plugin-support.h"
-#include "dock_windows.h"
 
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("ledwall-control", "en-US")

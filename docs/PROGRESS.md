@@ -4,6 +4,32 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 (post-service) — M0 shim spike COMPLETE: compiled + loaded in OBS 33.0.3 ✅
+- **libobs built from source:** obs-studio 33.0.3 + obs-deps/Qt6 2026-10-23 (SHA-256 verified vs
+  OBS preset). Configure recipe that works: VS2022 generator, `-DENABLE_CORE_MODULES=OFF`
+  (source zip lacks obs-browser/obs-websocket/libdshowcapture submodules — core modules not needed),
+  `-DENABLE_BROWSER=OFF -DENABLE_SCRIPTING=OFF -DENABLE_HEVC=OFF`. Targets `libobs` +
+  `obs-frontend-api` built clean (Release).
+- **Shim compiled:** `ledwall-control.dll` (24.5 KB) via repo CMake against the build-tree configs.
+  Fixes along the way: CMake version range vs CMake 4.5.2; Rust staticlib name on MSVC
+  (`plugin.lib` only — was also linking a phantom `libplugin.a`); removed include of non-existent
+  `dock_windows.h`; forward-slash paths for `-D*_DIR` (CMake 4.5 TryCompile escape bug);
+  `w32-pthreads_DIR` + OBS `cmake/finders` on `CMAKE_MODULE_PATH` (SIMDe) for libobsConfig.
+- **OBS load test PASS (2026-12-31 18:37, log `2026-12-31 18-37-55.txt`):**
+  `[ledwall-control] loading (abi ledwall-abi-v1)` → module listed → `[ledwall-control] dock
+  registration ok`; clean unload (`unloaded`, 0 memory leaks).
+  Key finding (OBS 33 `PluginModuleLoader_Windows.cpp`): Windows user plugin path comes from env
+  var **`OBS_PLUGINS_PATH`** (plural) — binary `<var>/<Plugin>/<Plugin>.dll`, data
+  `<var>/<Plugin>/data`; otherwise only `C:\ProgramData\obs-studio\plugins\` is scanned (the %APPDATA%
+  path is NOT searched in 33 non-portable). Installed OBS is exactly 33.0.3, Qt 6.11.1 runtime.
+- **Live state protected:** test ran with throwaway staging; afterwards the unused %APPDATA% staging
+  copy was removed and `user.ini`/`global.ini`/`basic/` restored from the pre-test snapshot —
+  `user.ini` SHA-256 byte-identical (`A402CAB4…`). Two earlier test launches hung on shutdown inside
+  bundled plugins (obs-websocket unload) and were force-killed; final run shut down cleanly.
+- **Next:** wire dock UI to Rust callbacks (first real tab), then Wall Builder UI on top of the
+  tested `generate_collection`; generated-collection OBS load-validation; NovaStar `.scr` freeze;
+  ATEM oracle capture when switcher reachable.
+
 ## 2026-12-31 — M0: VS Build Tools complete; full workspace tests green (32 passed)
 - **VS Build Tools:** first pass landed only the installer shell (no MSVC toolset); modify pass
   (`VCTools` + recommended) completed exit 0 — `link.exe` (MSVC 14.44.35207) + Windows SDK
