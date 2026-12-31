@@ -108,8 +108,9 @@ led-wall-control/
     ledwall-helper/          # §9.2 one-shot elevated EDID helper (per-OS backends)
     ledwall-installer/       # §15  standalone cross-platform installer
     ledwall-testkit/         # dev-only: fake ATEM daemon, fake serial, fixture loaders
-  ARCHITECTURE.md            # this file
-  README.md
+  README.md                  # only document kept at repo root
+  docs/ARCHITECTURE.md       # this file
+  docs/ROADMAP.md  docs/PROGRESS.md  docs/DEV-CLEANUP.md
   docs/led-wall-control-obs-plugin-plan.md
   fixtures/                  # scrubbed golden vectors (App. A captures; no secrets)
     atem/  novastar/  edid/
