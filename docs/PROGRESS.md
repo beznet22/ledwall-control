@@ -4,6 +4,21 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 (post-service) — Wall tab adopts profile builder (`wall_apply` behind confirm) ✅
+- **Rust (`wall_apply` action):** renders profile `basic.ini` from an existing profile template
+  (`render_basic_ini`, BOM-safe), creates `<config>/basic/profiles/LED_Wall_<W>x<H>/`, writes
+  generated collection to `<config>/basic/scenes/`, backs up overwritten files to `.bak`.
+  Fails cleanly when no template profile exists. Tested end-to-end against a seeded fake OBS
+  config dir incl. backup-on-second-apply. **plugin tests 6 passed; workspace 47 passed.**
+- **Shim:** Build button → "Apply to OBS" with `QMessageBox` confirm naming profile + config dir.
+  Config dir derived from `obs_frontend_get_current_profile_path()` (two levels up) — no hard-coded
+  paths. New locale keys (`ConfirmTitle`, `ConfirmApply`).
+- **OBS load test PASS:** rebuilt DLL (456 KB) loads in OBS 33.0.3, dock registers, clean unload,
+  0 leaks (log `2026-12-31 21-30-45.txt`). Click-path itself not automated here (the core action is
+  unit-tested; the manual click test is a supervised operator check). Live `user.ini` byte-identical.
+- **Next:** ATEM oracle capture when switcher reachable; installer crate (per-OS artifacts);
+  Setup tab + first-load prompt; generated-collection hotkey registration in plugin.
+
 ## 2026-12-31 — EDID helper Windows backend implemented (status live-verified) ✅
 - **`crates/helper` backend:** winreg enumeration of `Enum\DISPLAY` instances, EDID read via raw
   registry value, match pattern `--match` (default `NOVE45E`, mirroring proven setup-app selection).

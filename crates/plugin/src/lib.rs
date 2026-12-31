@@ -107,6 +107,86 @@ pub extern "C" fn lw_shim_version() -> *const c_char {
     b"ledwall-abi-v1\0".as_ptr() as *const c_char
 }
 
+/// `wall_apply`: write profile `basic.ini` + scene collection into a real
+/// OBS config dir (`<config_dir>/basic/profiles/<name>/`,
+/// `<config_dir>/basic/scenes/<collection>.json`), templating the profile
+/// from an existing one and backing up overwritten files to `.bak`.
+/// The shim gates this behind a user confirm.
+fn wall_apply(args: &serde_json::Value) -> String {
+    let width = args.get("width").and_then(|v| v.as_u64()).unwrap_or(2304) as u32;
+    let height = args.get("height").and_then(|v| v.as_u64()).unwrap_or(512) as u32;
+    let wide = parse_kind(args.get("wide").and_then(|v| v.as_str()).unwrap_or("scripture"));
+    let border = args.get("border").and_then(|v| v.as_u64()).unwrap_or(1) as u8;
+    let config_dir = args.get("config_dir").and_then(|v| v.as_str()).unwrap_or("");
+    if config_dir.is_empty() {
+        return "error: config_dir required".to_string();
+    }
+    let plan = build_plan(width, height, &canonical_assignments(), wide, border);
+    let profiles_dir = std::path::Path::new(config_dir).join("basic").join("profiles");
+
+    // Template: same-name profile first, else any existing profile.
+    let preferred = profiles_dir.join(&plan.profile_name).join("basic.ini");
+    let template_path = if preferred.exists() {
+        Some(preferred)
+    } else {
+        let mut found = None;
+        if let Ok(rd) = std::fs::read_dir(&profiles_dir) {
+            let mut entries: Vec<_> = rd.flatten().collect();
+            entries.sort_by_key(|e| e.path());
+            for e in entries {
+                let p = e.path().join("basic.ini");
+                if p.exists() {
+                    found = Some(p);
+                    break;
+                }
+            }
+        }
+        found
+    };
+    let Some(template_path) = template_path else {
+        return format!("error: no existing OBS profile under {} to template from", profiles_dir.display());
+    };
+    let template = match std::fs::read_to_string(&template_path) {
+        Ok(t) => t,
+        Err(e) => return format!("error: read template {}: {e}", template_path.display()),
+    };
+    let ini = core::builder::render_basic_ini(&template, &plan.profile_name, width, height);
+
+    let profile_dir = profiles_dir.join(&plan.profile_name);
+    if let Err(e) = std::fs::create_dir_all(&profile_dir) {
+        return format!("error: create {}: {e}", profile_dir.display());
+    }
+    let ini_path = profile_dir.join("basic.ini");
+    if ini_path.exists() {
+        let _ = std::fs::copy(&ini_path, profile_dir.join("basic.ini.bak"));
+    }
+    if let Err(e) = std::fs::write(&ini_path, &ini) {
+        return format!("error: write {}: {e}", ini_path.display());
+    }
+
+    let collection = match generate_collection(TEMPLATE, &plan) {
+        Ok(c) => c,
+        Err(e) => return format!("error: generate collection: {e}"),
+    };
+    let scenes_dir = std::path::Path::new(config_dir).join("basic").join("scenes");
+    if let Err(e) = std::fs::create_dir_all(&scenes_dir) {
+        return format!("error: create {}: {e}", scenes_dir.display());
+    }
+    let coll_path = scenes_dir.join(format!("{}.json", plan.collection_name));
+    if coll_path.exists() {
+        let _ = std::fs::copy(&coll_path, scenes_dir.join(format!("{}.json.bak", plan.collection_name)));
+    }
+    if let Err(e) = std::fs::write(&coll_path, &collection) {
+        return format!("error: write {}: {e}", coll_path.display());
+    }
+    format!(
+        "Applied {}\nProfile: {}\nCollection: {}\nSwitch to this profile in OBS (or restart OBS) to use it.",
+        plan.collection_name,
+        ini_path.display(),
+        coll_path.display()
+    )
+}
+
 fn into_cstring(s: String) -> *mut c_char {
     CString::new(s).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
 }
@@ -146,6 +226,7 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 Err(e) => format!("error: generate: {e}"),
             }
         }
+        "wall_apply" => wall_apply(&args),
         other => format!("error: unknown action '{other}'"),
     };
     into_cstring(result)
@@ -211,6 +292,45 @@ mod tests {
         assert!(s.contains("LED_2304x512_Wall") && s.contains("left x=0"), "summary: {s}");
         unsafe { lw_free_string(out) };
         unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn wall_apply_writes_profile_and_collection() {
+        let root = std::env::temp_dir().join("ledwall-test-obs-config");
+        let _ = std::fs::remove_dir_all(&root);
+        // Seed a template profile (the way a real OBS install looks).
+        let tpl_dir = root.join("basic").join("profiles").join("LED_Wall_2304x512");
+        std::fs::create_dir_all(&tpl_dir).unwrap();
+        std::fs::write(
+            tpl_dir.join("basic.ini"),
+            "[General]\nName=LED_Wall_2304x512\n\n[Video]\nBaseCX=2304\nBaseCY=512\nOutputCX=2304\nOutputCY=512\nFPSCommon=60\n",
+        )
+        .unwrap();
+
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let act = CString::new("wall_apply").unwrap();
+        let args = CString::new(format!(
+            r#"{{"width":1152,"height":256,"wide":"blank","border":0,"config_dir":"{}"}}"#,
+            root.display().to_string().replace('\\', "\\\\")
+        ))
+        .unwrap();
+        let out = unsafe { lw_on_action(h, act.as_ptr(), args.as_ptr()) };
+        let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+        assert!(s.contains("Applied LED_1152x256_Wall"), "result: {s}");
+        let ini = std::fs::read_to_string(root.join("basic/profiles/LED_Wall_1152x256/basic.ini")).unwrap();
+        assert!(ini.contains("Name=LED_Wall_1152x256") && ini.contains("BaseCX=1152") && ini.contains("OutputCY=256"));
+        let coll = std::fs::read_to_string(root.join("basic/scenes/LED_1152x256_Wall.json")).unwrap();
+        assert!(coll.contains("\"Main Service\"") && coll.contains("\"Left Zone\""));
+        assert!(!coll.contains("\"Right Zone\""));
+
+        // Second apply backs up the previous basic.ini.
+        let out2 = unsafe { lw_on_action(h, act.as_ptr(), args.as_ptr()) };
+        unsafe { lw_free_string(out2) };
+        assert!(root.join("basic/profiles/LED_Wall_1152x256/basic.ini.bak").exists());
+
+        unsafe { lw_free_string(out) };
+        unsafe { lw_destroy(h) };
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

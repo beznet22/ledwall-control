@@ -8,14 +8,18 @@
 #include <obs-frontend-api.h>
 #include <obs-module.h>
 
+#include <util/bmem.h>
+
 #include <QComboBox>
 #include <QDir>
 #include <QFormLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStandardPaths>
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -36,30 +40,62 @@ void on_ready_cb(void *ud, const char *text)
 	}
 }
 
+/// OBS user config dir (<APPDATA>/obs-studio), derived from the current
+/// profile path (.../basic/profiles/<name>) so no path is hard-coded.
+QString obs_config_dir()
+{
+	char *profile_path = obs_frontend_get_current_profile_path();
+	if (profile_path) {
+		QDir dir(QString::fromUtf8(profile_path));
+		bfree(profile_path);
+		if (dir.cdUp() && dir.cdUp()) {
+			return dir.absolutePath();
+		}
+	}
+#if defined(Q_OS_WIN)
+	return QDir::homePath() + "/AppData/Roaming/obs-studio";
+#else
+	return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+#endif
+}
+
 void on_build_clicked()
 {
 	void *handle = ledwall_core_handle();
 	if (!handle || !width_spin || !height_spin) {
 		return;
 	}
-	// Spike path: temp dir. Real destination (OBS scenes dir, chosen by
-	// the profile builder) arrives with the installer/profile slice.
-	const QString out_path = QDir::tempPath() + "/ledwall-control-collection.json";
+	const int w = width_spin->value();
+	const int h = height_spin->value();
+	const QString config_dir = obs_config_dir();
+
+	const QString title = obs_module_text("LEDWallControl.ConfirmTitle");
+	const QString body =
+		QStringLiteral("%1\n\n%2\n%3")
+			.arg(QString::fromUtf8(obs_module_text("LEDWallControl.ConfirmApply")))
+			.arg(QStringLiteral("Profile: LED_Wall_%1x%2").arg(w).arg(h))
+			.arg(config_dir);
+	QWidget *parent = build_button ? build_button->window() : nullptr;
+	const auto answer = QMessageBox::question(parent, title, body, QMessageBox::Yes | QMessageBox::No,
+						  QMessageBox::No);
+	if (answer != QMessageBox::Yes) {
+		return;
+	}
 
 	QJsonObject args;
-	args["width"] = width_spin->value();
-	args["height"] = height_spin->value();
+	args["width"] = w;
+	args["height"] = h;
 	args["wide"] = wide_combo ? wide_combo->currentText().toLower() : QStringLiteral("scripture");
 	args["border"] = border_combo ? border_combo->currentIndex() : 1;
-	args["out"] = out_path;
+	args["config_dir"] = config_dir;
 
 	const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
-	char *result = lw_on_action(handle, "wall_build", json.constData());
+	char *result = lw_on_action(handle, "wall_apply", json.constData());
 	if (result) {
 		if (status_label) {
 			status_label->setText(QString::fromUtf8(result));
 		}
-		blog(LOG_INFO, "[ledwall-control] wall_build: %s", result);
+		blog(LOG_INFO, "[ledwall-control] wall_apply: %s", result);
 		lw_free_string(result);
 	}
 }
