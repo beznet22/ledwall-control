@@ -17,8 +17,12 @@ slice status: [ROADMAP.md](ROADMAP.md).
   ATEM oracle capture (9990 silent at audit — needs switcher powered/on-segment); NovaStar `.scr`
   codec byte freeze (geometry done, bytes pending); EDID helper Windows backend (v0.2 slice);
   blink latency measurement (post-service, hardware).
-- **Next:** OBS deps download for shim spike; continue offline sub-slices (builder collection
-  generation next), each committed + pushed, tests green before commit.
+- **Follow-up sub-slice:** builder plan layer (`build_plan`: canvas/zones/assignments/wide/border
+  pure logic) — core tests now 12 passed. OBS collection-JSON generation itself awaits the
+  post-service OBS load spike (canonical manifest audited: uuids/prev_ver/per-source hotkeys —
+  no blind generation).
+- **Next:** OBS deps download for shim spike; continue offline sub-slices, each committed +
+  pushed, tests green before commit.
 
 ## 2026-12-31 — M0 toolchain installs + workspace scaffold (per-sub-slice commits)
 - **Toolchain:** Rust 1.101.0 (rustup, user-local) ✅ · CMake 4.5.2 (portable, `%LOCALAPPDATA%\Programs\CMake`) ✅ ·
