@@ -124,6 +124,8 @@ crates must never depend on libobs or Qt (headless-testable).
 ### 5.1 Module lifecycle
 - Rust cdylib exports the libobs module symbols via the bindings crate; `obs_module_load`
   registers: frontend event callback, dock (via shim), frontend hotkeys (§8), settings load.
+  Full verified API surface (OBS 33.0.3 headers) and the reuse map: **Appendix D** — if an
+  equivalent exists there, it is used; nothing in D.3 is reimplemented.
 - `obs_module_unload` stops workers, closes links, removes hotkeys. No work may outlive unload.
 
 ### 5.2 Shim responsibilities (C++ only)
@@ -503,3 +505,53 @@ cards/cabinets downstream. **Live Camera** OBS source carrying ATEM program into
 **SCALE ON/OFF** NovaStar processor scaling mode (ON for 9×1 test with 2304-wide input;
 OFF = 1:1 for full wall). **Sync Check** readiness-header format agreement display (§14).
 **Golden vector** frozen input/output byte+state pair from the reference implementation.
+
+---
+
+## Appendix D — OBS API inventory (fact-checked against OBS 33.0.3 headers)
+
+Source of truth: `obs-studio` tag **33.0.3** headers — `frontend/api/obs-frontend-api.h`,
+`libobs/obs.h`, `libobs/obs-hotkey.h`, `libobs/obs-module.h`, `libobs/obs-data.h`,
+`libobs/obs-properties.h`, `libobs/obs-source.h`, `libobs/obs-scene.h`, `libobs/obs-config.h`.
+**Rule: if the capability below exists, the plugin uses it — no hand-rolled equivalents**
+(no private profile polling, no custom hotkey capture, no hand-written JSON scene files
+where libobs scene APIs + OBS save suffice; the Phase 0 builder spike picks between
+programmatic scene construction and file generation, both OBS-native paths).
+
+### D.1 Frontend API (`obs_frontend_*`, ~110 functions) — reuse map
+| Plugin need | Existing API (verified) | Notes |
+|---|---|---|
+| Dock windows in OBS UI | `obs_frontend_add_dock_by_id`, `obs_frontend_add_custom_qdock`, `obs_frontend_remove_dock` | Shim (§5.2) registers the tabbed dock; OBS provides the Docks-menu toggle. Custom (non-toggle) dock also available. |
+| React to OBS state changes | `obs_frontend_add_event_callback` + `obs_frontend_event` enum (44 events: `SCENE_CHANGED`, `SCENE_LIST_CHANGED`, `PROFILE_CHANGED(_LIST)`, `SCENE_COLLECTION_CHANGED(_LIST)`, `STREAMING_*`, `RECORDING_*` incl. paused, `TRANSITION_*`, `PREVIEW_SCENE_CHANGED`, `STUDIO_MODE_*`, `VIRTUALCAM_*`, `SCREENSHOT_TAKEN`, `CANVAS_ADDED/REMOVED`, `THEME_CHANGED`, `EXIT`, …) | Replaces all polling for scene/profile/collection/stream state in the readiness header (§6). |
+| Save sequencing | `obs_frontend_add_save_callback` / `add_preload_callback` (+remove) | Plugin/settings flush hooks around OBS's own save. |
+| Profiles | `obs_frontend_get_profiles`, `get_current_profile(_path)`, `set_current_profile`, `create_profile`, `duplicate_profile`, `delete_profile`, `get_profile_config` (returns `config_t*`) | Builder creates/selects its profile through OBS (`create_profile` + `config_t` writes for Video fps/resolution) instead of hand-typing `basic.ini` where the API reaches. |
+| Scene collections & scenes | `get_scene_collections`, `get_current_scene_collection`, `set_current_scene_collection`, `add_scene_collection`(?) — verified: `obs_frontend_add_scene_collection` present in header list; `get_scenes`, `get_current_scene`, `set_current_scene`, `get_current_preview_scene`, `set_current_preview_scene`, `set_preview_program_mode`, `preview_program_trigger_transition` | Collection/scene switching + Studio Mode handled by OBS; plugin never edits the live collection behind OBS's back without save deferral (`obs_frontend_defer_save_begin/end` verified). |
+| Projector (wall output) | `obs_frontend_open_projector(type, name, monitor, geometry)` — type `Scene`/`Source`/`StudioProgram`/`Multiview` (case-insensitive), monitor index or -1 windowed w/ Qt geometry | §8.2 projector control; monitor resolved by bounds/name at call time. |
+| OBS-native dialogs | `obs_frontend_open_source_properties`, `open_source_filters`, `open_source_interaction`, `open_sceneitem_edit_transform` | Scripture URL / camera-device editing reuses OBS's own properties UI instead of shim-duplicated forms where feasible (§4.1 step 2). |
+| Transitions | `get_transitions`, `get/set_current_transition`, `get/set_transition_duration`, `get_tbar_position`/`set_tbar_position`/`release_tbar` | OBS-side transition state for Wall tab readouts (ATEM transitions remain protocol-side, §10). |
+| Streaming/record (OBS outputs) | `streaming_start/stop/active`, `recording_start/stop/pause/paused/split_file/add_chapter`, `replay_buffer_*`, `get_streaming_output`, `get_recording_output` | Available primitives; v1 streaming is ATEM-encoder-side (D11) — these exist if an OBS-output mode is ever added, no reinvention needed. |
+| Streaming service/key handling by OBS | `get_streaming_service`, `set_streaming_service`, `save_streaming_service` (returns `obs_service_t*` w/ `obs_data` settings) | Documented alternative to D12: OBS persists service settings (incl. key) in profile config. **Not** adopted for ATEM keys (DPAPI/store decision stands); noted so the trade-off is explicit. |
+| Virtual camera | `start_virtualcam/stop_virtualcam/virtualcam_active`, `get_virtualcam_output` | Available for the OBS-graphics→ATEM-input route (§10.3): VirtualCam appears as a webcam to other software on the same machine; hardware ATEM ingest still needs a capture hop into it — plugin documents, doesn't fake. |
+| Screenshots/verification | `take_screenshot`, `take_source_screenshot`, `get_last_screenshot/recording/replay` | Diagnostics (Advanced) reuse these instead of custom capture code. |
+| Safety/misc | `is_safe_mode_enabled`, `is_theme_dark`, `get_locale_string` + `push/pop_ui_translation`, `reset_video`, `save`, `add_undo_redo_action`, sceneitem copy/paste (`copy/paste_sceneitem`, `can_paste_sceneitem`), canvas mgmt (`add_canvas`, `get_canvases`, `remove_canvas` — new in 33) | Canvas API is a Phase-0-evaluate alternative to projector; projector remains default (proven manual workflow). Undo/redo action available for builder mutations. |
+
+### D.2 libobs module / hotkey / data / properties APIs
+| Need | Existing API (verified) |
+|---|---|
+| Module lifecycle | `obs_module_load` / `obs_module_post_load` / `obs_module_unload` (module entry points), `obs_module_name/author/description/ver`, `obs_module_get_config_path` (per-plugin config dir — **settings home**, §5.4: use this + `obs_data`, no hand-rolled path logic), `obs_module_text`/`get_string` (localisation tables in `data/locale`), `OBS_MODULE_USE_DEFAULT_LOCALE` pattern from the template. |
+| Source/scene/output/service registration | `obs_register_source/output/encoder/service` — **not needed** (plugin registers no new source types; generated collections reuse built-in sources: capture devices, browser, media, scenes). Stated to prevent scope creep. |
+| Frontend hotkeys | `obs_hotkey_register_frontend`, `obs_hotkey_pair_register_frontend`, `obs_hotkey_unregister`, `obs_hotkey_save/load(_bindings)`, `obs_hotkey_set_name/description`, `obs_hotkey_inject_event`. §8.3 presets register here; OBS persists bindings in the profile for free. |
+| Scene construction/manipulation | `obs_scene_create(_private)`, `obs_scene_add`, `obs_scene_find_source(_recursive)`, `obs_scene_enum_items`, `obs_scene_duplicate`, groups (`obs_scene_add_group(2)`, `obs_sceneitem_group_*`), `obs_sceneitem_set_visible/visible`, `set_locked`, `set_pos/rot/scale`, `set_bounds(_type/_crop/_alignment)`, `set_order_position`, `set_info2`, `get_id/set_id`, `obs_sceneitem_save`, transitions per item (`set_transition`, `do_transition`). Zone builder (§8.2) is built from these primitives. |
+| Sources | `obs_source_create(_private)`, `get_settings`/`update` (`obs_data` in/out), `get_properties`/`update_properties`, `get_width/height/id/type/name`, `show_preloaded_video`. Media-source control: `obs_source_media_play_pause/restart/set_time/get_time/get_duration/get_state/ended/started/stop/next/previous` — zone media buttons reuse these, not bespoke players. |
+| Settings persistence | `obs_data_*` full JSON data API (`create`, `create_from_json(_file)(_safe)`, `save_json(_safe)`, typed getters/setters, arrays/objects, defaults/autoselect) — plugin settings IO (§7.1) goes through `obs_data` in the module config dir, gaining atomic-safe saves OBS already hardened. |
+| Custom property UIs (only if plugin ever registers a source) | `obs_properties_create/add_*` (bool/button/color/list/path/text/font/frame_rate/group…), `obs_property_list_*`, modified callbacks — inventoried so nobody hand-rolls Qt property forms; not used in v1 (no custom source types). |
+| Global/profile config | `obs_frontend_get_profile_config` / `get_global_config` / `get_user_config` (`config_t` via obs-config/util), `obs_frontend_get_app_config`; video levels/locale/theme setters in `obs.h`. Builder writes profile Video section through these where reachable (Phase 0 spike confirms reach). |
+
+### D.3 Explicit non-reinventions (decisions locked by this audit)
+1. No custom hotkey capture/keyboard hooks — `obs_hotkey_register_frontend` only.
+2. No polling loops for scene/profile/stream state — frontend events only.
+3. No hand-rolled projector window — `obs_frontend_open_projector` only.
+4. No hand-rolled properties forms for built-in sources — native dialogs (`open_source_properties`).
+5. No private JSON settings writer — `obs_data` + `obs_module_get_config_path`.
+6. No custom screenshot/record/stream plumbing for OBS-side outputs — frontend APIs above.
+7. Builder writes scenes via libobs APIs and lets OBS persist (`obs_frontend_save`, save callbacks, defer-save) — file-level collection JSON generation (current TS approach) is fallback only if the Phase 0 spike proves programmatic building can't reproduce the canonical collection structure.
