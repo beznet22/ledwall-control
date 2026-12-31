@@ -4,6 +4,16 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — NovaStar session layer over transport trait ✅ (fake-transport tested)
+- **`novastar-protocol::session`:** `Transport` trait (send_frame/recv_chunk poll) + `Session` with
+  wrapping serno counter (first = 1, oracle parity), serno-matched response wait with pending queue,
+  ack-error surfacing, empty-poll timeout, and 256-byte chunked register read/write.
+- **Tests:** scripted fake transport — single read, split-frame delivery, wrong-serno skip, ack=3
+  error, timeout, 600-byte chunked read (256/256/88 addressing), chunked write. Novastar-protocol
+  21 passed; **workspace 72 passed**. Real USB/serial transports land post-service (supervised).
+- **Next (offline until service ends):** ATEM session scaffolding in testkit (scrubbed-fixture replay
+  shape), v0.1 exit-gate checklist; post-service: USB transport + status read, hotkey load check.
+
 ## 2026-12-31 — NovaStar control-link frame codec frozen (offline, oracle sources) ✅
 - **Derived from `@novastar/codec` sources** (sourcemap extraction, led-l2-protocols node_modules):
   20-byte overhead packet (head/ack/serno/src/dst/devtype/port/rcv/io/reserved/address/length/data),

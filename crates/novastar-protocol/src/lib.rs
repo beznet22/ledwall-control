@@ -15,6 +15,9 @@
 
 pub mod frame;
 pub mod scr;
+pub mod session;
+
+pub use session::{Session, Transport};
 
 pub use frame::{Ack, Decoder, DeviceType, Io, Packet, COMPUTER, REQUEST_HEAD, RESPONSE_HEAD};
 pub use scr::{ScrConfig, ScrRegion, ScreenRecord, StandardScreen};
