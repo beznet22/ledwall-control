@@ -18,6 +18,18 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — OS credential store + stream_configure ✅
+- **`protokit::credstore`:** `CredentialStore` trait; Windows impl via Credential Manager
+  (`keyring` crate, service `ledwall-control`), reference-name validation, empty-secret refusal;
+  memory impl for tests; non-Windows honestly `NotImplemented` pending parity slices.
+- **Plugin:** `stream_set_key` stores by reference (key never logged/persisted in settings —
+  test asserts absence from `settings_json` output); `stream_configure` checks connection first,
+  looks up the key, sends CRSS (flag url|key|bitrates [+name]) — replacing the previous refusal.
+- **Shim:** stream URL + password-echo key fields on the ATEM tab with Save-key/Configure buttons;
+  key field clears after save. Workspace 105 passed; shim compiles. OS-store roundtrip on this
+  laptop deliberately NOT exercised in tests (no borrowed-machine artifacts); first real use is
+  the supervised post-service streaming test.
+
 ## 2026-12-31 — Streaming start/stop + redacted service state ✅ (key-safe)
 - **Commands:** `CRSS` serialize (1100B) ported write-only; `SRSU` decode **redacts the key at
   parse time** (presence boolean only, secret bytes never copied into state) — test asserts the

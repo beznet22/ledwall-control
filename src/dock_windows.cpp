@@ -20,6 +20,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QProcess>
 #include <QTemporaryFile>
@@ -35,6 +36,8 @@ QLabel *status_label = nullptr;
 QLabel *edid_label = nullptr;
 QLabel *atem_label = nullptr;
 QSpinBox *atem_input_spin = nullptr;
+QLineEdit *stream_url_edit = nullptr;
+QLineEdit *stream_key_edit = nullptr;
 QLabel *setup_label = nullptr;
 QTabWidget *tabs_widget = nullptr;
 QComboBox *preset_combo = nullptr;
@@ -494,6 +497,35 @@ void create_ledwall_dock()
 	auto *stream_stop_btn = new QPushButton(obs_module_text("LEDWallControl.StreamStop"), atem_tab);
 	QObject::connect(stream_stop_btn, &QPushButton::clicked, atem_tab, []() { atem_refresh("stream_stop"); });
 	atem_form->addRow(stream_stop_btn);
+	stream_url_edit = new QLineEdit(atem_tab);
+	stream_url_edit->setPlaceholderText("rtmps://…/live");
+	atem_form->addRow(obs_module_text("LEDWallControl.StreamUrl"), stream_url_edit);
+	stream_key_edit = new QLineEdit(atem_tab);
+	stream_key_edit->setEchoMode(QLineEdit::Password);
+	atem_form->addRow(obs_module_text("LEDWallControl.StreamKey"), stream_key_edit);
+	auto *stream_savekey_btn = new QPushButton(obs_module_text("LEDWallControl.StreamSaveKey"), atem_tab);
+	QObject::connect(stream_savekey_btn, &QPushButton::clicked, atem_tab, []() {
+		QJsonObject args;
+		args["ref"] = "default";
+		args["key"] = stream_key_edit ? stream_key_edit->text() : QString{};
+		if (atem_label) {
+			atem_label->setText(atem_call("stream_set_key", args));
+		}
+		if (stream_key_edit) {
+			stream_key_edit->clear();
+		}
+	});
+	atem_form->addRow(stream_savekey_btn);
+	auto *stream_cfg_btn = new QPushButton(obs_module_text("LEDWallControl.StreamConfigure"), atem_tab);
+	QObject::connect(stream_cfg_btn, &QPushButton::clicked, atem_tab, []() {
+		QJsonObject args;
+		args["ref"] = "default";
+		args["url"] = stream_url_edit ? stream_url_edit->text() : QString{};
+		if (atem_label) {
+			atem_label->setText(atem_call("stream_configure", args));
+		}
+	});
+	atem_form->addRow(stream_cfg_btn);
 	atem_layout->addLayout(atem_form);
 	atem_tab->setLayout(atem_layout);
 	tabs->addTab(atem_tab, obs_module_text("LEDWallControl.ATEMTab"));

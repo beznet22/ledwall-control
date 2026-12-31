@@ -2,6 +2,8 @@
 //! Single choke point for log redaction — all logging in the workspace goes
 //! through `redact` before reaching sinks/fixtures.
 
+pub mod credstore;
+
 use std::fmt;
 
 /// Workspace-wide error type. Variants carry no secret material by construction:

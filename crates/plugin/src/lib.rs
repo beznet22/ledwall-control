@@ -32,6 +32,8 @@ pub struct LwHandle {
     /// Live ATEM connection (created by `atem_connect`; UDP transport,
     /// poll-driven from the UI thread via actions).
     atem: Option<atem_protocol::AtemConnection>,
+    /// Secret store (stream keys by reference name only).
+    cred: Box<dyn protokit::credstore::CredentialStore>,
 }
 
 /// Shim → core callback table (ARCH §5.3). Pointers are shim-owned;
@@ -86,7 +88,12 @@ fn plan_summary(width: u32, height: u32) -> String {
 #[no_mangle]
 pub unsafe extern "C" fn lw_create(cb: *const LwCallbacks) -> *mut LwHandle {
     let cb = if cb.is_null() { LwCallbacks::default() } else { *cb };
-    let handle = Box::into_raw(Box::new(LwHandle { cb, settings: core::settings::Settings::default(), atem: None }));
+    let handle = Box::into_raw(Box::new(LwHandle {
+        cb,
+        settings: core::settings::Settings::default(),
+        atem: None,
+        cred: protokit::credstore::os_credential_store(),
+    }));
     if let Some(f) = (*handle).cb.on_ready {
         let msg = format!("Core ready - default wall 2304x512 (18x2), {}.", plan_summary(2304, 512).lines().next().unwrap_or(""));
         if let Ok(c) = CString::new(msg) {
@@ -425,12 +432,44 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
             }
             None => "error: atem not connected (call atem_connect first)".to_string(),
         },
-        // Key must come from the OS credential store (v0.6 slice); until
-        // that backend exists we refuse rather than risk clearing or
-        // mishandling the key already configured on the switcher.
-        "stream_configure" => {
-            "error: stream_configure pending credential-store backend (keys are never accepted inline)".to_string()
+        // Store a stream key under a reference name (never logged, never
+        // persisted in settings). The key arrives in-process from the
+        // password field; only the reference name is retained by core.
+        "stream_set_key" => {
+            let reference = args.get("ref").and_then(|v| v.as_str()).unwrap_or("default");
+            let key = args.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            match (*h).cred.set(reference, key) {
+                Ok(()) => format!("stored credential '{reference}'"),
+                Err(e) => format!("error: stream_set_key: {e}"),
+            }
         }
+        // Configure switcher streaming from credential-store key by
+        // reference. Connection is checked first so lookups never happen
+        // for a dead session; the key itself never enters logs/settings.
+        "stream_configure" => match (*h).atem.as_mut() {
+            None => "error: atem not connected (call atem_connect first)".to_string(),
+            Some(conn) => {
+                let reference = args.get("ref").and_then(|v| v.as_str()).unwrap_or("default").to_string();
+                let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let service_name = args.get("service_name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let b1 = args.get("bitrate1").and_then(|v| v.as_u64()).unwrap_or(4500000) as u32;
+                let b2 = args.get("bitrate2").and_then(|v| v.as_u64()).unwrap_or(7000000) as u32;
+                match (*h).cred.get(&reference) {
+                    Ok(key) => {
+                        let mut flag: u8 = 0b1110; // url | key | bitrates
+                        if !service_name.is_empty() {
+                            flag |= 0b0001;
+                        }
+                        let cmd = atem_protocol::serialize_streaming_service(flag, &service_name, &url, &key, [b1, b2]);
+                        match conn.send_raw(&[cmd]) {
+                            Ok(()) => atem_summary_json(Some(&conn.state), conn.is_connected()),
+                            Err(e) => format!("error: stream_configure: {e}"),
+                        }
+                    }
+                    Err(e) => format!("error: credential lookup failed for '{reference}': {e}"),
+                }
+            }
+        },
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         "catalogue_list" => {
@@ -679,7 +718,35 @@ mod tests {
         assert!(run("atem_cut", "{}").starts_with("error"));
         assert!(run("atem_dsk", r#"{"index":0,"on_air":true}"#).starts_with("error"));
         assert!(run("stream_start", "{}").starts_with("error"));
-        assert!(run("stream_configure", r#"{"url":"rtmps://x/live"}"#).contains("credential-store"));
+        assert!(run("stream_configure", r#"{"url":"rtmps://x/live"}"#).contains("not connected"));
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn stream_key_via_memory_store_never_in_settings() {
+        // Handle wired to the memory store (tests must not touch the OS store).
+        let h = Box::into_raw(Box::new(LwHandle {
+            cb: LwCallbacks::default(),
+            settings: core::settings::Settings::default(),
+            atem: None,
+            cred: Box::new(protokit::credstore::MemoryCredentialStore::default()),
+        }));
+        let run = |action: &str, args: &str| -> String {
+            let a = CString::new(action).unwrap();
+            let g = CString::new(args).unwrap();
+            let out = unsafe { lw_on_action(h, a.as_ptr(), g.as_ptr()) };
+            let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+            unsafe { lw_free_string(out) };
+            s
+        };
+        let stored = run("stream_set_key", r#"{"ref":"youtube","key":"TESTKEY-DO-NOT-LOG"}"#);
+        assert!(stored.contains("stored credential 'youtube'") && !stored.contains("TESTKEY"), "stored: {stored}");
+        // Settings serialize contains only the reference, never the key.
+        let sj = run("settings_json", "{}");
+        assert!(!sj.contains("TESTKEY-DO-NOT-LOG"));
+        // Configure without a connection fails before any lookup/send.
+        let cfg = run("stream_configure", r#"{"ref":"youtube","url":"rtmps://x/live"}"#);
+        assert!(cfg.contains("not connected") && !cfg.contains("TESTKEY"));
         unsafe { lw_destroy(h) };
     }
 
