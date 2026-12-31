@@ -13,8 +13,10 @@
 #include <QComboBox>
 #include <QDir>
 #include <QFormLayout>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QVector>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -28,6 +30,8 @@ namespace {
 QLabel *status_label = nullptr;
 QLabel *setup_label = nullptr;
 QTabWidget *tabs_widget = nullptr;
+QComboBox *preset_combo = nullptr;
+QVector<QPair<int, int>> preset_sizes; // aligned with preset_combo items (index 0 = manual)
 QSpinBox *width_spin = nullptr;
 QSpinBox *height_spin = nullptr;
 QComboBox *wide_combo = nullptr;
@@ -118,6 +122,37 @@ void on_build_clicked()
 }
 } // namespace
 
+void populate_catalogue_presets()
+{
+	void *handle = ledwall_core_handle();
+	if (!handle || !preset_combo) {
+		return;
+	}
+	char *result = lw_on_action(handle, "catalogue_list", "{}");
+	if (!result) {
+		return;
+	}
+	const QString text = QString::fromUtf8(result);
+	lw_free_string(result);
+	const QJsonArray items = QJsonDocument::fromJson(text.toUtf8()).array();
+	for (const QJsonValue &item : items) {
+		const QJsonObject obj = item.toObject();
+		QString label = obj.value("label").toString();
+		if (!obj.value("verified").toBool(true)) {
+			label += " (unverified)";
+		}
+		preset_combo->addItem(label);
+		preset_sizes.append({obj.value("width").toInt(), obj.value("height").toInt()});
+	}
+	// Default to the 18x2 preset when present (matches spin defaults).
+	for (int i = 1; i < preset_sizes.size(); i++) {
+		if (preset_sizes[i].first == 2304 && preset_sizes[i].second == 512) {
+			preset_combo->setCurrentIndex(i);
+			break;
+		}
+	}
+}
+
 void refresh_setup_status()
 {
 	void *handle = ledwall_core_handle();
@@ -186,6 +221,16 @@ void create_ledwall_dock()
 	border_combo->addItems({"Off", "Style 1", "Style 2", "Style 3", "Style 4", "Style 5"});
 	border_combo->setCurrentIndex(1);
 
+	preset_combo = new QComboBox(wall_tab);
+	preset_combo->addItem(obs_module_text("LEDWallControl.ManualSize"));
+	preset_sizes.append({0, 0});
+	QObject::connect(preset_combo, &QComboBox::currentIndexChanged, wall_tab, [](int idx) {
+		if (idx > 0 && idx < preset_sizes.size() && width_spin && height_spin) {
+			width_spin->setValue(preset_sizes[idx].first);
+			height_spin->setValue(preset_sizes[idx].second);
+		}
+	});
+	form->addRow(obs_module_text("LEDWallControl.WallPreset"), preset_combo);
 	form->addRow(obs_module_text("LEDWallControl.Width"), width_spin);
 	form->addRow(obs_module_text("LEDWallControl.Height"), height_spin);
 	form->addRow(obs_module_text("LEDWallControl.WideSource"), wide_combo);

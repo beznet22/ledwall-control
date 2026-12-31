@@ -4,6 +4,15 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Catalogue preset picker on Wall tab ✅ (compile-verified)
+- **Plugin action `catalogue_list`:** seed presets with resolved screen sizes + verified/favourite
+  flags (18x2=2304x512, 9x1=1152x256, ...). Plugin tests 11 passed.
+- **Shim:** Wall tab gains a preset combo ("Manual size (below)" + catalogue entries, unverified
+  models labelled); choosing a preset fills width/height spins; defaults to 18x2. Populated from
+  core at post-load. Market-size models have no presets yet (seed presets cover the verified model).
+- Load verification still deferred to the next OBS-closed window (live service running).
+- **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
+
 ## 2026-12-31 — Testkit ATEM fixture scaffolding (scrub + JSONL session loader) ✅
 - **`crates/testkit`:** `scrub_text` (protokit choke point), `find_secret_labels`/`assert_no_secrets`
   gate (a capture with secret-like labels is refused, never committed raw), hex decoding, and a

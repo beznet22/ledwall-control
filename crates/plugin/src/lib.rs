@@ -324,6 +324,25 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
         "setup_complete" => setup_complete(&mut (*h).settings, &args),
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
+        "catalogue_list" => {
+            let cat = core::catalogue::Catalogue::seed();
+            let items: Vec<serde_json::Value> = cat
+                .presets
+                .iter()
+                .filter_map(|p| {
+                    let (preset, model, (w, h)) = cat.resolve(&p.id)?;
+                    Some(serde_json::json!({
+                        "id": preset.id,
+                        "label": format!("{}x{} ({}x{})", preset.cols, preset.rows, w, h),
+                        "width": w, "height": h,
+                        "cols": preset.cols, "rows": preset.rows,
+                        "verified": model.verified,
+                        "favourite": preset.favourite,
+                    }))
+                })
+                .collect();
+            serde_json::Value::Array(items).to_string()
+        }
         "preset_plan" => {
             let preset_id = args.get("preset_id").and_then(|v| v.as_str()).unwrap_or("");
             let preset = (*h)
@@ -512,6 +531,21 @@ mod tests {
         let s3 = unsafe { std::ffi::CStr::from_ptr(out3) }.to_str().unwrap().to_string();
         assert!(s3.starts_with("error"));
         unsafe { lw_free_string(out3) };
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn catalogue_list_action() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let act = CString::new("catalogue_list").unwrap();
+        let empty = CString::new("{}").unwrap();
+        let out = unsafe { lw_on_action(h, act.as_ptr(), empty.as_ptr()) };
+        let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+        let v: serde_json::Value = serde_json::from_str(&s).unwrap();
+        let arr = v.as_array().unwrap();
+        assert!(arr.iter().any(|p| p["id"] == "aowe128-18x2" && p["width"] == 2304 && p["height"] == 512), "list: {s}");
+        assert!(arr.iter().any(|p| p["id"] == "aowe128-9x1" && p["width"] == 1152));
+        unsafe { lw_free_string(out) };
         unsafe { lw_destroy(h) };
     }
 
