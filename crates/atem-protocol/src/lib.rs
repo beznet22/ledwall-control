@@ -11,6 +11,9 @@
 //! inputs, transition, keyers, media pool, streaming).
 
 pub mod frame;
+pub mod session;
+
+pub use session::{DatagramTransport, Event as AtemEvent, Session as AtemSession, SessionState};
 
 pub use frame::{RawCommand, HELLO_PACKET, MAX_PACKET_ID, MAX_PACKET_PAYLOAD_SIZE};
 

@@ -18,6 +18,16 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM session state machine ✅ (fake-datagram tested)
+- **`atem-protocol::session`:** hello handshake (SynSent→Established on NewSessionId, session id
+  adopted, ack sent), send gating on Established, 15-bit packet-id allocation with wrap, ack-window
+  clearing via upstream `covered_by_ack` semantics, in-order command delivery with bounded
+  out-of-order buffering (gap-fill drains in sequence), ack generation. Poll-driven over a
+  `DatagramTransport` trait; retransmit timers belong to the real UDP transport slice.
+- **Tests:** handshake wire bytes, pre-establish send rejection, send→ack clears in-flight,
+  in-order inbound + ack, out-of-order buffering/drain, ack wrap coverage. ATEM crate 16 passed;
+  **workspace 88 passed**.
+
 ## 2026-12-31 — ATEM framing ported + TCP→UDP correction ✅
 - **Upstream sources read** (sofie-atem-connection, MIT): `packetBuilder.ts`, `atemSocket.ts`,
   `atemSocketChild.ts`. **Correction: the daemon protocol is UDP 9990, not TCP** — earlier
