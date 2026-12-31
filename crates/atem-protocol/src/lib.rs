@@ -20,11 +20,13 @@ pub use upload::{run_upload, UploadDriver, UploadState};
 
 pub use commands::{
     deserialize_data_transfer_ack, deserialize_data_transfer_data, deserialize_data_transfer_upload_continue,
-    deserialize_streaming_stats, deserialize_streaming_status, serialize_auto_transition, serialize_cut,
+    deserialize_streaming_service_redacted, deserialize_streaming_stats, deserialize_streaming_status,
+    serialize_auto_transition, serialize_cut,
     serialize_data_transfer_ack, serialize_data_transfer_data, serialize_data_transfer_file_description,
     serialize_data_transfer_upload_request, serialize_dsk_on_air, serialize_input_properties,
     serialize_media_pool_capture_still, serialize_media_pool_clear_still, serialize_media_pool_set_clip,
-    serialize_streaming, DownstreamKeyState, InputProperties, PreviewInputCommand, ProgramInputCommand,
+    serialize_streaming, serialize_streaming_service, DownstreamKeyState, InputProperties, PreviewInputCommand,
+    ProgramInputCommand,
     StreamingDuration, TallyBySource, VideoModeCommand,
 };
 
@@ -105,6 +107,17 @@ impl VideoMode {
 }
 
 /// Streaming encoder state as reported by the switcher (§10.5).
+/// Streaming service configuration as last reported by the switcher,
+/// with the stream key REDACTED at decode time (never stored/logged).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RedactedStreamingService {
+    pub service_name: String,
+    pub url: String,
+    /// True when the switcher reports a key present (value discarded).
+    pub has_key: bool,
+    pub bitrates: [u32; 2],
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StreamingStats {
     pub active: bool,
@@ -194,6 +207,8 @@ pub struct SwitcherState {
     pub transition_rate: u16,
     pub dsk: [DskState; 2],
     pub streaming: StreamingStats,
+    /// Last SRSU service report (key redacted at decode).
+    pub streaming_service: Option<RedactedStreamingService>,
 }
 
 impl SwitcherState {
@@ -284,6 +299,11 @@ pub fn apply_command(state: &mut SwitcherState, raw: &frame::RawCommand) {
         "SRST" => {
             if let Ok(d) = StreamingDuration::deserialize(&raw.payload) {
                 d.apply_to_state(state);
+            }
+        }
+        "SRSU" => {
+            if let Ok(svc) = deserialize_streaming_service_redacted(&raw.payload) {
+                state.streaming_service = Some(svc);
             }
         }
         _ => {}

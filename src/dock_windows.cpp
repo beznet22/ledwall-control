@@ -488,6 +488,12 @@ void create_ledwall_dock()
 		}
 	});
 	atem_form->addRow(atem_dsk_btn);
+	auto *stream_start_btn = new QPushButton(obs_module_text("LEDWallControl.StreamStart"), atem_tab);
+	QObject::connect(stream_start_btn, &QPushButton::clicked, atem_tab, []() { atem_refresh("stream_start"); });
+	atem_form->addRow(stream_start_btn);
+	auto *stream_stop_btn = new QPushButton(obs_module_text("LEDWallControl.StreamStop"), atem_tab);
+	QObject::connect(stream_stop_btn, &QPushButton::clicked, atem_tab, []() { atem_refresh("stream_stop"); });
+	atem_form->addRow(stream_stop_btn);
 	atem_layout->addLayout(atem_form);
 	atem_tab->setLayout(atem_layout);
 	tabs->addTab(atem_tab, obs_module_text("LEDWallControl.ATEMTab"));

@@ -18,6 +18,17 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — Streaming start/stop + redacted service state ✅ (key-safe)
+- **Commands:** `CRSS` serialize (1100B) ported write-only; `SRSU` decode **redacts the key at
+  parse time** (presence boolean only, secret bytes never copied into state) — test asserts the
+  secret appears nowhere in the redacted struct. `SwitcherState.streaming_service` holds
+  name/url/has_key/bitrates.
+- **Plugin:** `stream_start`/`stream_stop` (StrR) actions + summary service fields;
+  `stream_configure` refuses until the credential-store backend exists (never accepts keys inline,
+  never risks clearing the switcher's configured key). Shim gains Start/Stop stream buttons.
+- **Tests:** workspace 103 passed; shim compiles. Live key rotation still recommended (key was
+  pasted in chat during early bring-up — recorded in led-l2-protocols docs, not repeated here).
+
 ## 2026-12-31 — ATEM Auto/Cut/DSK actions + buttons ✅ (compile-verified)
 - **Plugin:** `atem_auto`/`atem_cut` (DAut/DCut mix-effect 0) and `atem_dsk` (CDsL) actions over the
   session-backed connection (`send_raw` added to `AtemConnection`); no-connection paths unit-tested.

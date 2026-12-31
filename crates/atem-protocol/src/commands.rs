@@ -468,6 +468,43 @@ pub fn serialize_media_pool_capture_still() -> RawCommand {
     RawCommand { name: *b"Capt", payload: Vec::new() }
 }
 
+/// `CRSS` streaming-service set (1100B): flag, name 64B @1, url 512B @65,
+/// key 512B @577 (write-only path — callers must source the key from the
+/// OS credential store, never from settings/logs), bitrates u32BE ×2.
+/// MaskFlags: serviceName 1, url 2, key 4, bitrates 8.
+pub fn serialize_streaming_service(
+    flag: u8,
+    service_name: &str,
+    url: &str,
+    key: &str,
+    bitrates: [u32; 2],
+) -> RawCommand {
+    let mut payload = vec![0u8; 1100];
+    payload[0] = flag;
+    put_str_trunc(&mut payload, 1, 64, service_name);
+    put_str_trunc(&mut payload, 65, 512, url);
+    put_str_trunc(&mut payload, 577, 512, key);
+    put_u32be(&mut payload, 1092, bitrates[0]);
+    put_u32be(&mut payload, 1096, bitrates[1]);
+    RawCommand { name: *b"CRSS", payload }
+}
+
+/// `SRSU` streaming-service update, key REDACTED: the key field's bytes
+/// are inspected only for non-emptiness and never copied out.
+pub fn deserialize_streaming_service_redacted(payload: &[u8]) -> Result<crate::RedactedStreamingService> {
+    need(payload, 1096, "SRSU")?;
+    let key_bytes = &payload[576..576 + 512];
+    Ok(crate::RedactedStreamingService {
+        service_name: buf_to_null_terminated(&payload[0..64]),
+        url: buf_to_null_terminated(&payload[64..576]),
+        has_key: key_bytes.iter().any(|&b| b != 0),
+        bitrates: [
+            u32::from_be_bytes(payload[1088..1092].try_into().unwrap()),
+            u32::from_be_bytes(payload[1092..1096].try_into().unwrap()),
+        ],
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -621,6 +658,31 @@ mod tests {
         assert!(capt.payload.is_empty());
         // Encoded Capt frame still carries the 8-byte command header.
         assert_eq!(capt.encode().len(), 8);
+    }
+
+    #[test]
+    fn streaming_service_key_is_redacted_on_decode() {
+        let raw = serialize_streaming_service(0b1111, "YouTube", "rtmps://example/live", "SECRETKEY999", [4500000, 7000000]);
+        assert_eq!(raw.name, *b"CRSS");
+        assert_eq!(raw.payload.len(), 1100);
+        assert_eq!(raw.payload[0], 0b1111);
+        assert_eq!(&raw.payload[577..577 + 12], b"SECRETKEY999");
+
+        // SRSU-shaped payload (offsets differ by one vs CRSS).
+        let mut update = vec![0u8; 1096];
+        update[0..7].copy_from_slice(b"YouTube");
+        update[64..64 + 20].copy_from_slice(b"rtmps://example/live");
+        update[576..576 + 12].copy_from_slice(b"SECRETKEY999");
+        update[1088..1092].copy_from_slice(&4500000u32.to_be_bytes());
+        update[1092..1096].copy_from_slice(&7000000u32.to_be_bytes());
+        let redacted = deserialize_streaming_service_redacted(&update).unwrap();
+        assert_eq!(redacted.service_name, "YouTube");
+        assert_eq!(redacted.url, "rtmps://example/live");
+        assert!(redacted.has_key);
+        assert_eq!(redacted.bitrates, [4500000, 7000000]);
+        // The secret appears nowhere in the redacted representation.
+        assert!(!format!("{redacted:?}").contains("SECRETKEY999"));
+        assert!(!format!("{}|{}|{:?}", redacted.service_name, redacted.url, redacted.bitrates).contains("SECRET"));
     }
 
     #[test]

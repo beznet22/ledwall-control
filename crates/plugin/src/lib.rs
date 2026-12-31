@@ -299,6 +299,10 @@ fn atem_summary_json(state: Option<&atem_protocol::SwitcherState>, connected: bo
                 "bitrate_kbps": s.streaming.bitrate_kbps,
                 "cache_used": s.streaming.cache_used_percent,
                 "uptime_secs": s.streaming.uptime_secs,
+                "service_name": s.streaming_service.as_ref().map(|v| v.service_name.clone()),
+                "service_url": s.streaming_service.as_ref().map(|v| v.url.clone()),
+                "has_key": s.streaming_service.as_ref().map(|v| v.has_key).unwrap_or(false),
+                "bitrate_preset": s.streaming_service.as_ref().map(|v| v.bitrates),
             },
             "inputs": s.inputs.iter().map(|i| serde_json::json!({
                 "index": i.index, "long_name": i.long_name, "short_name": i.short_name,
@@ -410,6 +414,22 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 }
                 None => "error: atem not connected (call atem_connect first)".to_string(),
             }
+        }
+        "stream_start" | "stream_stop" => match (*h).atem.as_mut() {
+            Some(conn) => {
+                let cmd = atem_protocol::serialize_streaming(action == "stream_start");
+                match conn.send_raw(&[cmd]) {
+                    Ok(()) => atem_summary_json(Some(&conn.state), conn.is_connected()),
+                    Err(e) => format!("error: {action}: {e}"),
+                }
+            }
+            None => "error: atem not connected (call atem_connect first)".to_string(),
+        },
+        // Key must come from the OS credential store (v0.6 slice); until
+        // that backend exists we refuse rather than risk clearing or
+        // mishandling the key already configured on the switcher.
+        "stream_configure" => {
+            "error: stream_configure pending credential-store backend (keys are never accepted inline)".to_string()
         }
         "wall_apply" => wall_apply(&args),
         "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
@@ -658,6 +678,8 @@ mod tests {
         assert!(run("atem_auto", "{}").starts_with("error"));
         assert!(run("atem_cut", "{}").starts_with("error"));
         assert!(run("atem_dsk", r#"{"index":0,"on_air":true}"#).starts_with("error"));
+        assert!(run("stream_start", "{}").starts_with("error"));
+        assert!(run("stream_configure", r#"{"url":"rtmps://x/live"}"#).contains("credential-store"));
         unsafe { lw_destroy(h) };
     }
 
