@@ -16,14 +16,14 @@ pub mod session;
 pub mod udp;
 pub mod upload;
 
-pub use upload::{run_upload, UploadDriver, UploadState};
+pub use upload::{run_upload, still_upload_init, UploadDriver, UploadState};
 
 pub use commands::{
     deserialize_data_transfer_ack, deserialize_data_transfer_data, deserialize_data_transfer_upload_continue,
-    deserialize_streaming_service_redacted, deserialize_streaming_stats, deserialize_streaming_status,
-    serialize_auto_transition, serialize_cut,
+    deserialize_lock_obtained, deserialize_lock_state_update, deserialize_streaming_service_redacted,
+    deserialize_streaming_stats, deserialize_streaming_status, serialize_auto_transition, serialize_cut,
     serialize_data_transfer_ack, serialize_data_transfer_data, serialize_data_transfer_file_description,
-    serialize_data_transfer_upload_request, serialize_dsk_on_air, serialize_input_properties,
+    serialize_data_transfer_upload_request, serialize_dsk_on_air, serialize_input_properties, serialize_lock_state,
     serialize_media_pool_capture_still, serialize_media_pool_clear_still, serialize_media_pool_set_clip,
     serialize_streaming, serialize_streaming_service, DownstreamKeyState, InputProperties, PreviewInputCommand,
     ProgramInputCommand,

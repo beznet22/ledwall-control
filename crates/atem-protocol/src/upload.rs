@@ -9,7 +9,14 @@ use protokit::{Error, Result};
 
 use crate::commands::{
     deserialize_data_transfer_upload_continue, serialize_data_transfer_data, serialize_data_transfer_file_description,
+    serialize_data_transfer_upload_request,
 };
+
+/// FTSD init for uploading a still (upstream still-upload parameters:
+/// store 0 = stills pool, mode 1).
+pub fn still_upload_init(transfer_id: u16, still_index: u16, raw_len: u32) -> RawCommand {
+    serialize_data_transfer_upload_request(transfer_id, 0, still_index, raw_len, 1)
+}
 use crate::frame::RawCommand;
 use crate::session::DatagramTransport;
 

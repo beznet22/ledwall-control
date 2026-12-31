@@ -18,6 +18,11 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2027-01-01 — ATEM lock commands + still-upload init ✅
+- **New:** `LOCK` serialize, `LKST`/`LKOB` deserialize (media-pool lock protocol preceding FTSD
+  uploads), `still_upload_init` (store 0, mode 1 per upstream still upload). ATEM crate 31 passed;
+  **workspace 113 passed**. OBS service instance still running on this laptop — untouched.
+
 ## 2026-12-31 — Sync Check (canvas/fps/EDID vs wall size) ✅
 - **Core:** `core::sync::evaluate_sync` pure logic (canvas mismatch, fps != 60/1, EDID off/unknown
   reported as issues). **Plugin:** `sync_check` action (wall size falls back to settings layout).

@@ -505,6 +505,27 @@ pub fn deserialize_streaming_service_redacted(payload: &[u8]) -> Result<crate::R
     })
 }
 
+/// `LOCK` lock-state set: index u16BE + locked u8 (media-pool lock
+/// request/release; must precede FTSD uploads per upstream queue).
+pub fn serialize_lock_state(index: u16, locked: bool) -> RawCommand {
+    let mut payload = vec![0u8; 4];
+    put_be16(&mut payload, 0, index);
+    payload[2] = u8::from(locked);
+    RawCommand { name: *b"LOCK", payload }
+}
+
+/// `LKST` lock-state update (device → all clients).
+pub fn deserialize_lock_state_update(payload: &[u8]) -> Result<(u16, bool)> {
+    need(payload, 3, "LKST")?;
+    Ok((be16(payload, 0), payload[2] == 1))
+}
+
+/// `LKOB` lock-obtained (device → requesting client only): index u16BE.
+pub fn deserialize_lock_obtained(payload: &[u8]) -> Result<u16> {
+    need(payload, 2, "LKOB")?;
+    Ok(be16(payload, 0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -683,6 +704,17 @@ mod tests {
         // The secret appears nowhere in the redacted representation.
         assert!(!format!("{redacted:?}").contains("SECRETKEY999"));
         assert!(!format!("{}|{}|{:?}", redacted.service_name, redacted.url, redacted.bitrates).contains("SECRET"));
+    }
+
+    #[test]
+    fn lock_commands_layout() {
+        let raw = serialize_lock_state(0, true);
+        assert_eq!(raw.name, *b"LOCK");
+        assert_eq!(raw.payload, vec![0, 0, 1, 0]);
+        assert_eq!(deserialize_lock_state_update(&[0, 2, 0]).unwrap(), (2, false));
+        assert_eq!(deserialize_lock_state_update(&[0, 2, 1]).unwrap(), (2, true));
+        assert_eq!(deserialize_lock_obtained(&[0, 0]).unwrap(), 0);
+        assert!(deserialize_lock_obtained(&[0]).is_err());
     }
 
     #[test]
