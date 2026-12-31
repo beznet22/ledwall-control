@@ -137,6 +137,327 @@ pub fn build_plan(
     }
 }
 
+// ---------------------------------------------------------------------------
+// Collection generation (template-transform, ARCH §8.2 / App. A §12.1):
+// transforms the canonical fixed manifest into a generated collection for
+// an arbitrary BuilderPlan (zone count may differ from the template's 3;
+// zone scenes are cloned from prototypes with fresh deterministic uuids).
+// OBS load-validation of the output is the post-service spike gate — this
+// layer is exercised here against the real canonical fixture.
+// ---------------------------------------------------------------------------
+
+use protokit::{Error, Result};
+use serde_json::{json, Value};
+
+/// Template source name for an assignable kind (v0.1 set).
+fn template_source_name(kind: &crate::settings::SourceKind) -> Option<String> {
+    use crate::settings::SourceKind as K;
+    Some(match kind {
+        K::LiveCamera => "Camera".into(),
+        K::Scripture => "Scripture".into(),
+        K::Branding => "Branding Video".into(),
+        K::Backdrop => "Backdrop Video".into(),
+        K::Graphics(id) | K::Media(id) => id.clone(),
+        K::AtemProgram => "ATEM".into(),
+        K::Blank => return None,
+    })
+}
+
+/// Deterministic pseudo-uuid from a seed string (FNV-1a expanded) —
+/// generated scenes only need uniqueness within the collection.
+fn pseudo_uuid(seed: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in seed.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    let mut bytes = [0u8; 16];
+    let mut x = h;
+    for i in 0..16 {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        bytes[i] = (x & 0xff) as u8;
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+        bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+    )
+}
+
+fn scene_sources_mut<'a>(root: &'a mut Value) -> Result<&'a mut Vec<Value>> {
+    root.get_mut("sources")
+        .and_then(|v| v.as_array_mut())
+        .ok_or_else(|| Error::Validation("template has no sources array".into()))
+}
+
+fn find_scene_mut<'a>(sources: &'a mut [Value], name: &str) -> Result<&'a mut Value> {
+    sources
+        .iter_mut()
+        .find(|s| s.get("name").and_then(|v| v.as_str()) == Some(name) && s.get("id").and_then(|v| v.as_str()) == Some("scene"))
+        .ok_or_else(|| Error::NotFound(format!("scene '{name}' not in template")))
+}
+
+fn scene_items_mut(scene: &mut Value) -> Result<&mut Vec<Value>> {
+    scene
+        .get_mut("settings")
+        .and_then(|s| s.get_mut("items"))
+        .and_then(|i| i.as_array_mut())
+        .ok_or_else(|| Error::Validation("scene has no settings.items".into()))
+}
+
+/// Find an item template by source name across all template scenes.
+fn find_item_template(root: &Value, source_name: &str) -> Option<Value> {
+    let sources = root.get("sources")?.as_array()?;
+    for s in sources {
+        if s.get("id").and_then(|v| v.as_str()) != Some("scene") {
+            continue;
+        }
+        if let Some(items) = s.get("settings").and_then(|st| st.get("items")).and_then(|i| i.as_array()) {
+            if let Some(it) = items.iter().find(|i| i.get("name").and_then(|v| v.as_str()) == Some(source_name)) {
+                return Some(it.clone());
+            }
+        }
+    }
+    None
+}
+
+/// Generate the collection JSON for `plan` from the canonical template.
+pub fn generate_collection(template: &str, plan: &BuilderPlan) -> Result<String> {
+    let mut root: Value = serde_json::from_str(template)
+        .map_err(|e| Error::Validation(format!("template parse: {e}")))?;
+
+    // Collection identity + current scene.
+    root["name"] = json!(plan.collection_name);
+    root["current_scene"] = json!("Main Service");
+
+    // Zone scene prototypes (canonical names); fall back to Left Zone.
+    let zone_names = ["Left Zone", "Center Zone", "Right Zone"];
+    let prototypes: Vec<Value> = {
+        let sources = root.get("sources").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        zone_names
+            .iter()
+            .map(|n| sources.iter().find(|s| s.get("name").and_then(|v| v.as_str()) == Some(*n)).cloned())
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| Error::NotFound("template zone scenes missing".into()))?
+    };
+    let left_proto = prototypes[0].clone();
+
+    // Non-scene source names present in the template (for validation).
+    let plain_sources: Vec<String> = root
+        .get("sources")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter(|s| s.get("id").and_then(|v| v.as_str()) != Some("scene"))
+                .filter_map(|s| s.get("name").and_then(|v| v.as_str()).map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    // Build generated zone scenes.
+    let wanted_zone_sources = ["Camera", "Scripture", "Branding Video", "Backdrop Video"];
+    let mut generated: Vec<Value> = Vec::new();
+    for (i, zone) in plan.zones.iter().enumerate() {
+        let proto = prototypes.get(i).unwrap_or(&left_proto);
+        let mut scene = proto.clone();
+        let scene_name = match zone.id.as_str() {
+            "left" => "Left Zone".to_string(),
+            "center" => "Center Zone".to_string(),
+            "right" => "Right Zone".to_string(),
+            other => format!("Zone {}", other.trim_start_matches("zone")),
+        };
+        scene["name"] = json!(scene_name);
+        scene["uuid"] = json!(pseudo_uuid(&format!("{}:{}", plan.collection_name, scene_name)));
+        // Strip baked hotkeys from clones (plugin registers its own, §8.3);
+        // originals at canonical positions keep theirs via proto choice below.
+        if plan.width != 2304 || plan.zones.len() != 3 {
+            if let Some(hk) = scene.get_mut("hotkeys") {
+                *hk = json!({});
+            }
+        }
+        let assigned_name = template_source_name(&zone.source);
+        if let Some(ref an) = assigned_name {
+            if !plain_sources.contains(an) {
+                return Err(Error::Validation(format!(
+                    "assigned source '{an}' not in template sources (v0.1 supports: {plain_sources:?})"
+                )));
+            }
+        }
+        {
+            let items = scene_items_mut(&mut scene)?;
+            // Ensure every wanted source has an item (clone from elsewhere in template).
+            for want in wanted_zone_sources {
+                if !items.iter().any(|it| it.get("name").and_then(|v| v.as_str()) == Some(want)) {
+                    if let Some(mut tmpl) = find_item_template(&root, want) {
+                        let next_id = items.iter().filter_map(|it| it.get("id").and_then(|v| v.as_u64())).max().unwrap_or(0) + 1;
+                        tmpl["id"] = json!(next_id);
+                        items.push(tmpl);
+                    }
+                }
+            }
+            let bw = (zone.width.saturating_sub(24)).max(1);
+            let bh = (plan.height.saturating_sub(24)).max(1);
+            for it in items.iter_mut() {
+                let nm = it.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                it["visible"] = json!(Some(nm) == assigned_name.as_deref());
+                it["bounds"] = json!({"x": bw, "y": bh});
+                it["pos"] = json!({"x": 12, "y": 12});
+            }
+        }
+        generated.push(scene);
+    }
+
+    // Replace the template's zone scenes with the generated set.
+    {
+        let sources = scene_sources_mut(&mut root)?;
+        let first_zone_idx = sources
+            .iter()
+            .position(|s| s.get("name").and_then(|v| v.as_str()) == Some(zone_names[0]))
+            .ok_or_else(|| Error::NotFound("Left Zone not in template".into()))?;
+        sources.retain(|s| {
+            let n = s.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            !zone_names.contains(&n)
+        });
+        for (off, g) in generated.iter().enumerate() {
+            sources.insert(first_zone_idx + off, g.clone());
+        }
+        // scene_order: swap the three zone entries for generated names.
+        if let Some(order) = root.get_mut("scene_order").and_then(|v| v.as_array_mut()) {
+            let gen_names: Vec<String> = generated
+                .iter()
+                .map(|g| g.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string())
+                .collect();
+            let mut out: Vec<Value> = Vec::new();
+            let mut inserted = false;
+            for e in order.iter() {
+                let n = e.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                if zone_names.contains(&n) {
+                    if !inserted {
+                        for gn in &gen_names {
+                            out.push(json!({"name": gn}));
+                        }
+                        inserted = true;
+                    }
+                } else {
+                    out.push(e.clone());
+                }
+            }
+            *order = out;
+        }
+    }
+
+    // Main Service: zone items at plan x positions + locked Border Frame.
+    {
+        let sources = scene_sources_mut(&mut root)?;
+        // Capture prototypes before borrowing issues.
+        let main_items_proto: Vec<Value> = {
+            let main = find_scene_mut(sources, "Main Service")?;
+            scene_items_mut(main)?.clone()
+        };
+        let border_item = main_items_proto
+            .iter()
+            .find(|it| it.get("name").and_then(|v| v.as_str()) == Some("Border Frame"))
+            .cloned()
+            .ok_or_else(|| Error::NotFound("Border Frame item in Main Service".into()))?;
+        let zone_item_proto = main_items_proto
+            .iter()
+            .find(|it| it.get("name").and_then(|v| v.as_str()) == Some("Left Zone"))
+            .cloned()
+            .ok_or_else(|| Error::NotFound("Left Zone item in Main Service".into()))?;
+        let gen_names: Vec<(String, String)> = generated
+            .iter()
+            .map(|g| {
+                (
+                    g.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    g.get("uuid").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                )
+            })
+            .collect();
+        let main = find_scene_mut(sources, "Main Service")?;
+        let items = scene_items_mut(main)?;
+        items.clear();
+        for (idx, ((name, uuid), zone)) in gen_names.iter().zip(plan.zones.iter()).enumerate() {
+            let mut it = zone_item_proto.clone();
+            it["name"] = json!(name);
+            it["source_uuid"] = json!(uuid);
+            it["id"] = json!((idx + 1) as u64);
+            it["visible"] = json!(true);
+            it["locked"] = json!(false);
+            it["pos"] = json!({"x": zone.x, "y": 0});
+            it["bounds_type"] = json!(0);
+            items.push(it);
+        }
+        let mut b = border_item;
+        b["id"] = json!((plan.zones.len() + 1) as u64);
+        items.push(b);
+    }
+
+    // Wide Video: wide assignment visibility (+ ensure Scripture/Camera items exist).
+    {
+        let wide_name = template_source_name(&plan.wide_source);
+        // Pre-clone item templates (root is mutably borrowed below).
+        let scripture_tmpl = find_item_template(&root, "Scripture");
+        let camera_tmpl = find_item_template(&root, "Camera");
+        let sources = scene_sources_mut(&mut root)?;
+        let wide = find_scene_mut(sources, "Wide Video")?;
+        let items = scene_items_mut(wide)?;
+        let wide_map: [(&str, &str); 4] = [
+            ("Backdrop Video", "Full Wall Loop"),
+            ("Branding Video", "Center Video"),
+            ("Scripture", "Scripture"),
+            ("Camera", "Camera"),
+        ];
+        for want in ["Scripture", "Camera"] {
+            if !items.iter().any(|it| it.get("name").and_then(|v| v.as_str()) == Some(want)) {
+                let precloned = match want {
+                    "Scripture" => &scripture_tmpl,
+                    _ => &camera_tmpl,
+                };
+                if let Some(mut tmpl) = precloned.clone() {
+                    let next_id = items.iter().filter_map(|it| it.get("id").and_then(|v| v.as_u64())).max().unwrap_or(0) + 1;
+                    tmpl["id"] = json!(next_id);
+                    tmpl["bounds_type"] = json!(1);
+                    tmpl["visible"] = json!(false);
+                    items.push(tmpl);
+                }
+            }
+        }
+        let bw = (plan.width.saturating_sub(24)).max(1);
+        let bh = (plan.height.saturating_sub(24)).max(1);
+        for it in items.iter_mut() {
+            let nm = it.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            if nm == "Border Frame" {
+                continue; // locked overlay stays visible
+            }
+            let kind_name = wide_map.iter().find(|(_, item_name)| *item_name == nm).map(|(src_name, _)| *src_name);
+            it["visible"] = json!(kind_name.is_some() && wide_name.as_deref() == kind_name);
+            if kind_name.is_some() {
+                it["bounds"] = json!({"x": bw, "y": bh});
+            }
+        }
+    }
+
+    // Border Frame: exactly one style visible (0 = all hidden).
+    if plan.border_style > 5 {
+        return Err(Error::Validation(format!("border_style {} out of range 0..=5", plan.border_style)));
+    }
+    {
+        let sources = scene_sources_mut(&mut root)?;
+        let border = find_scene_mut(sources, "Border Frame")?;
+        let items = scene_items_mut(border)?;
+        for it in items.iter_mut() {
+            let id = it.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+            it["visible"] = json!(id >= 1 && id <= 5 && id as u8 == plan.border_style);
+        }
+    }
+
+    serde_json::to_string_pretty(&root).map_err(|e| Error::Protocol(e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +503,88 @@ mod tests {
         assert_eq!(plan.zones[2].x, 1536);
         assert_eq!(plan.wide_source, SourceKind::Scripture);
         assert_eq!(plan.border_style, 3);
+    }
+
+    #[test]
+    fn generate_collection_canonical_18x2() {
+        use crate::settings::SourceKind as K;
+        let template = include_str!("../../../fixtures/templates/LED_18x2_2304x512_RGB_v3_fixed.json");
+        let plan = build_plan(
+            2304,
+            512,
+            &[
+                ("left".into(), K::LiveCamera),
+                ("center".into(), K::Scripture),
+                ("right".into(), K::LiveCamera),
+            ],
+            K::Scripture,
+            3,
+        );
+        let out = generate_collection(template, &plan).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["name"], "LED_2304x512_Wall");
+        assert_eq!(v["current_scene"], "Main Service");
+        let sources = v["sources"].as_array().unwrap();
+        let scene = |n: &str| sources.iter().find(|s| s["name"] == n).unwrap();
+        // Zone visibility matches assignments.
+        let left = scene("Left Zone");
+        for it in left["settings"]["items"].as_array().unwrap() {
+            assert_eq!(it["visible"], it["name"] == "Camera", "left item {}", it["name"]);
+            assert_eq!(it["bounds"]["x"], 744);
+            assert_eq!(it["bounds"]["y"], 488);
+        }
+        let center = scene("Center Zone");
+        for it in center["settings"]["items"].as_array().unwrap() {
+            assert_eq!(it["visible"], it["name"] == "Scripture", "center item {}", it["name"]);
+        }
+        // Main Service zone positions.
+        let main = scene("Main Service");
+        let mitems = main["settings"]["items"].as_array().unwrap();
+        assert_eq!(mitems.len(), 4);
+        assert_eq!(mitems[1]["pos"]["x"], 768);
+        assert_eq!(mitems[2]["pos"]["x"], 1536);
+        assert_eq!(mitems[3]["name"], "Border Frame");
+        assert_eq!(mitems[3]["locked"], true);
+        // Wide = Scripture (item added by builder, others hidden).
+        let wide = scene("Wide Video");
+        let mut seen_scripture = false;
+        for it in wide["settings"]["items"].as_array().unwrap() {
+            if it["name"] == "Scripture" {
+                seen_scripture = true;
+                assert_eq!(it["visible"], true);
+            } else if it["name"] != "Border Frame" {
+                assert_eq!(it["visible"], false, "wide item {}", it["name"]);
+            }
+        }
+        assert!(seen_scripture, "builder must add Scripture item to Wide");
+        // Border style 3 = exactly Breathing Colors visible.
+        let border = scene("Border Frame");
+        let visible: Vec<&str> = border["settings"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["visible"] == true)
+            .map(|i| i["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(visible, vec!["Border Breathing Colors"]);
+    }
+
+    #[test]
+    fn generate_collection_two_zones_1152() {
+        use crate::settings::SourceKind as K;
+        let template = include_str!("../../../fixtures/templates/LED_18x2_2304x512_RGB_v3_fixed.json");
+        let plan = build_plan(1152, 256, &[("left".into(), K::LiveCamera)], K::Blank, 0);
+        let out = generate_collection(template, &plan).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let sources = v["sources"].as_array().unwrap();
+        let names: Vec<&str> = sources.iter().filter_map(|s| s["name"].as_str()).collect();
+        assert!(names.contains(&"Left Zone") && names.contains(&"Center Zone"));
+        assert!(!names.contains(&"Right Zone"), "2-zone plan must drop Right Zone: {names:?}");
+        let main = sources.iter().find(|s| s["name"] == "Main Service").unwrap();
+        assert_eq!(main["settings"]["items"].as_array().unwrap().len(), 3); // 2 zones + border
+        // Border off: nothing visible in Border Frame.
+        let border = sources.iter().find(|s| s["name"] == "Border Frame").unwrap();
+        assert!(border["settings"]["items"].as_array().unwrap().iter().all(|i| i["visible"] == false));
     }
 
     #[test]

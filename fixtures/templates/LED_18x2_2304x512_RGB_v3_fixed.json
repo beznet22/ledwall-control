@@ -1,0 +1,2029 @@
+{
+  "name": "LED_18x2_2304x512_RGB_v3_Master",
+  "sources": [
+    {
+      "prev_ver": 553648131,
+      "name": "Camera",
+      "uuid": "d62ad5cb-3b31-4c8d-a67e-4b0fbcd18b30",
+      "id": "dshow_input",
+      "versioned_id": "dshow_input",
+      "settings": {
+        "buffering": 2,
+        "resolution": "1920x1080",
+        "fps_type": 1,
+        "fps_matching": false,
+        "res_type": 1,
+        "audio_output_mode": 0,
+        "last_video_device_id": "Blackmagic Design:\\\\?\\usb#22vid_1edb&pid_be55&mi_07#226&da8255d&0&0007#22{65e8773d-8f56-11d0-a3b9-00a0c9223196}\\global",
+        "video_device_id": "Blackmagic Design:\\\\?\\usb#22vid_1edb&pid_be55&mi_07#226&da8255d&0&0007#22{65e8773d-8f56-11d0-a3b9-00a0c9223196}\\global"
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Scripture",
+      "uuid": "513d2bb2-09d4-4ef2-8507-b9df014eba6e",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "http://192.168.1.153:4747/output/index.html?local=1&key=CHANGE_ME&church=local",
+        "width": 768,
+        "height": 432,
+        "fps": 30,
+        "fps_custom": false,
+        "shutdown": false,
+        "reroute_audio": false
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "ObsBrowser.Refresh": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Backdrop Video",
+      "uuid": "dc2aeda0-1e21-493f-8cb2-9778192d34a4",
+      "id": "ffmpeg_source",
+      "versioned_id": "ffmpeg_source",
+      "settings": {
+        "hw_decode": true,
+        "looping": true,
+        "local_file": "C:/Users/Public/led-l2-protocols/obs/test_media/backdrop_bbb.mp4",
+        "restart_when_active": true
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "MediaSource.Restart": [],
+        "MediaSource.Play": [],
+        "MediaSource.Pause": [],
+        "MediaSource.Stop": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Branding Video",
+      "uuid": "32d09901-c084-4cd5-af5a-5792ac2206b8",
+      "id": "ffmpeg_source",
+      "versioned_id": "ffmpeg_source",
+      "settings": {
+        "hw_decode": true,
+        "looping": true,
+        "local_file": "C:\\Users\\Public\\led-l2-protocols\\obs\\test_media\\branding_sintel.mp4",
+        "restart_when_active": true
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "MediaSource.Restart": [],
+        "MediaSource.Play": [],
+        "MediaSource.Pause": [],
+        "MediaSource.Stop": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Center Video",
+      "uuid": "81992e44-c69e-471a-b074-5dcabf7310e8",
+      "id": "ffmpeg_source",
+      "versioned_id": "ffmpeg_source",
+      "settings": {
+        "hw_decode": true,
+        "looping": true,
+        "local_file": "C:\\Users\\Public\\led-l2-protocols\\obs\\test_media\\backdrop_bbb.mp4",
+        "restart_when_active": true
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "MediaSource.Restart": [],
+        "MediaSource.Play": [],
+        "MediaSource.Pause": [],
+        "MediaSource.Stop": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Full Wall Loop",
+      "uuid": "3101710c-6635-46aa-8ee8-1121a7f53f67",
+      "id": "ffmpeg_source",
+      "versioned_id": "ffmpeg_source",
+      "settings": {
+        "hw_decode": true,
+        "looping": true,
+        "local_file": "C:\\Users\\Public\\led-l2-protocols\\obs\\test_media\\branding_sintel.mp4",
+        "restart_when_active": true
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "MediaSource.Restart": [],
+        "MediaSource.Play": [],
+        "MediaSource.Pause": [],
+        "MediaSource.Stop": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Border Walk Slow",
+      "uuid": "606559e3-a693-4e3f-8a64-517a62fd76d4",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "data:text/html;charset=utf-8,%3C!DOCTYPE%20html%3E%3Chtml%3E%3Chead%3E%3Cstyle%3E*%7Bbox-sizing%3Aborder-box%3Bmargin%3A0%3Bpadding%3A0%7Dhtml%2Cbody%7Bwidth%3A2304px%3Bheight%3A512px%3Bbackground%3Atransparent%3Boverflow%3Ahidden%3Bfont-family%3Asans-serif%7D.mask%7Bposition%3Aabsolute%3Binset%3A0%3Bborder-radius%3A36px%3Bbox-shadow%3A0%200%200%2060px%20%23000%3Bz-index%3A20%3Bpointer-events%3Anone%7D.fb%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bborder%3A6px%20solid%20transparent%3Btransition%3Aall%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cr%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bpadding%3A6px%3B-webkit-mask%3Alinear-gradient(%23fff%200%200)%20content-box%2Clinear-gradient(%23fff%200%200)%3B-webkit-mask-composite%3Axor%3Bmask-composite%3Aexclude%3Boverflow%3Ahidden%3Btransition%3Aopacity%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cb%7Bposition%3Aabsolute%3Bwidth%3A2600px%3Bheight%3A2600px%3Btop%3A50%25%3Bleft%3A50%25%3Btransform%3Atranslate(-50%25%2C-50%25)%3Bbackground%3Aconic-gradient(from%200deg%2Ctransparent%200deg%2Ctransparent%20220deg%2C%23ff0055%20270deg%2C%2300f0ff%20315deg%2C%23fff%20350deg%2Ctransparent%20360deg)%7Dbody.m1%20.fb%2Cbody.m2%20.fb%7Bopacity%3A1%3Bborder-color%3A%23ffffff%7Dbody.m1%20.cr%7Bopacity%3A1%7Dbody.m1%20.cb%7Banimation%3Awk%207s%20linear%20infinite%7Dbody.m2%20.cr%7Bopacity%3A1%7Dbody.m2%20.cb%7Banimation%3Awk%202.2s%20linear%20infinite%7Dbody.m3%20.fb%7Bopacity%3A1%3Banimation%3Arb%206s%20ease-in-out%20infinite%7Dbody.m4%20.fb%7Bopacity%3A1%3Banimation%3Agb%204.5s%20ease-in-out%20infinite%7Dbody.m5%20.fb%7Bopacity%3A.95%3Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2014px%20rgba(0%2C240%2C255%2C.8)%2Cinset%200%200%2014px%20rgba(0%2C240%2C255%2C.7)%7Dbody.m6%20.fb%2Cbody.m6%20.cr%7Bopacity%3A0%7D%40keyframes%20wk%7B0%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(0deg)%7D100%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(360deg)%7D%7D%40keyframes%20rb%7B0%25%2C100%25%7Bborder-color%3A%23ff0055%3Bbox-shadow%3A0%200%2012px%20rgba(255%2C0%2C85%2C.75)%2Cinset%200%200%2012px%20rgba(255%2C0%2C85%2C.65)%3Bopacity%3A.75%7D25%25%7Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C240%2C255%2C1)%2Cinset%200%200%2018px%20rgba(0%2C240%2C255%2C.9)%3Bopacity%3A1%7D50%25%7Bborder-color%3A%238a2be2%3Bbox-shadow%3A0%200%2014px%20rgba(138%2C43%2C226%2C.8)%2Cinset%200%200%2014px%20rgba(138%2C43%2C226%2C.7)%3Bopacity%3A.75%7D75%25%7Bborder-color%3A%2300ff88%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C255%2C136%2C1)%2Cinset%200%200%2018px%20rgba(0%2C255%2C136%2C.9)%3Bopacity%3A1%7D%7D%40keyframes%20gb%7B0%25%2C100%25%7Bborder-color%3A%23d4af37%3Bbox-shadow%3A0%200%2012px%20rgba(212%2C175%2C55%2C.65)%2Cinset%200%200%2012px%20rgba(212%2C175%2C55%2C.55)%3Bopacity%3A.75%7D50%25%7Bborder-color%3A%23ffe875%3Bbox-shadow%3A0%200%2024px%20rgba(255%2C215%2C0%2C1)%2Cinset%200%200%2018px%20rgba(255%2C215%2C0%2C.9)%3Bopacity%3A1%7D%7D.ctrl%7Bposition%3Aabsolute%3Btop%3A24px%3Bleft%3A50%25%3Btransform%3AtranslateX(-50%25)%3Bdisplay%3Aflex%3Bgap%3A10px%3Bbackground%3Argba(15%2C18%2C25%2C.94)%3Bpadding%3A12px%2018px%3Bborder-radius%3A12px%3Bborder%3A1px%20solid%20%233b4252%3Bopacity%3A0%3Btransition%3Aopacity%20.2s%20ease%3Bz-index%3A999%7Dbody%3Ahover%20.ctrl%7Bopacity%3A1%7Dbutton%7Bbackground%3A%23232834%3Bcolor%3A%23fff%3Bborder%3A1px%20solid%20%23475569%3Bpadding%3A8px%2014px%3Bborder-radius%3A6px%3Bfont-size%3A14px%3Bfont-weight%3A600%3Bcursor%3Apointer%7Dbutton%3Ahover%7Bbackground%3A%232563eb%3Bborder-color%3A%2360a5fa%7D%3C%2Fstyle%3E%3C%2Fhead%3E%3Cbody%20class%3D%22m1%22%3E%3Cdiv%20class%3D%22mask%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22fb%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22cr%22%3E%3Cdiv%20class%3D%22cb%22%3E%3C%2Fdiv%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22ctrl%22%3E%3Cbutton%20onclick%3D%22s('m1')%22%3E1.%20Walk%20Slow%20(Ctrl%2B1)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m2')%22%3E2.%20Worship%20Chase%20(Ctrl%2B2)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m3')%22%3E3.%20RGB%20Breath%20(Ctrl%2B3)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m4')%22%3E4.%20Royal%20Gold%20(Ctrl%2B4)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m5')%22%3E5.%20Static%20Frame%20(Ctrl%2B5)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m6')%22%3E6.%20Off%20(Ctrl%2B6)%3C%2Fbutton%3E%3C%2Fdiv%3E%3Cscript%3Efunction%20s(c)%7Bdocument.body.className%3Dc%7Ddocument.addEventListener('keydown'%2Cfunction(e)%7Bif(e.ctrlKey)%7Bif(e.key%3D%3D%3D'1')s('m1')%3Bif(e.key%3D%3D%3D'2')s('m2')%3Bif(e.key%3D%3D%3D'3')s('m3')%3Bif(e.key%3D%3D%3D'4')s('m4')%3Bif(e.key%3D%3D%3D'5')s('m5')%3Bif(e.key%3D%3D%3D'6')s('m6')%3B%7D%7D)%3B%3C%2Fscript%3E%3C%2Fbody%3E%3C%2Fhtml%3E",
+        "width": 2304,
+        "height": 512,
+        "fps": 60,
+        "fps_custom": true,
+        "shutdown": false,
+        "reroute_audio": false
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "ObsBrowser.Refresh": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Border Fast Chase",
+      "uuid": "c946be9b-e153-40e2-b0a1-79dd052c8235",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "data:text/html;charset=utf-8,%3C!DOCTYPE%20html%3E%3Chtml%3E%3Chead%3E%3Cstyle%3E*%7Bbox-sizing%3Aborder-box%3Bmargin%3A0%3Bpadding%3A0%7Dhtml%2Cbody%7Bwidth%3A2304px%3Bheight%3A512px%3Bbackground%3Atransparent%3Boverflow%3Ahidden%3Bfont-family%3Asans-serif%7D.mask%7Bposition%3Aabsolute%3Binset%3A0%3Bborder-radius%3A36px%3Bbox-shadow%3A0%200%200%2060px%20%23000%3Bz-index%3A20%3Bpointer-events%3Anone%7D.fb%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bborder%3A6px%20solid%20transparent%3Btransition%3Aall%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cr%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bpadding%3A6px%3B-webkit-mask%3Alinear-gradient(%23fff%200%200)%20content-box%2Clinear-gradient(%23fff%200%200)%3B-webkit-mask-composite%3Axor%3Bmask-composite%3Aexclude%3Boverflow%3Ahidden%3Btransition%3Aopacity%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cb%7Bposition%3Aabsolute%3Bwidth%3A2600px%3Bheight%3A2600px%3Btop%3A50%25%3Bleft%3A50%25%3Btransform%3Atranslate(-50%25%2C-50%25)%3Bbackground%3Aconic-gradient(from%200deg%2Ctransparent%200deg%2Ctransparent%20220deg%2C%23ff0055%20270deg%2C%2300f0ff%20315deg%2C%23fff%20350deg%2Ctransparent%20360deg)%7Dbody.m1%20.fb%2Cbody.m2%20.fb%7Bopacity%3A1%3Bborder-color%3A%23ffffff%7Dbody.m1%20.cr%7Bopacity%3A1%7Dbody.m1%20.cb%7Banimation%3Awk%207s%20linear%20infinite%7Dbody.m2%20.cr%7Bopacity%3A1%7Dbody.m2%20.cb%7Banimation%3Awk%202.2s%20linear%20infinite%7Dbody.m3%20.fb%7Bopacity%3A1%3Banimation%3Arb%206s%20ease-in-out%20infinite%7Dbody.m4%20.fb%7Bopacity%3A1%3Banimation%3Agb%204.5s%20ease-in-out%20infinite%7Dbody.m5%20.fb%7Bopacity%3A.95%3Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2014px%20rgba(0%2C240%2C255%2C.8)%2Cinset%200%200%2014px%20rgba(0%2C240%2C255%2C.7)%7Dbody.m6%20.fb%2Cbody.m6%20.cr%7Bopacity%3A0%7D%40keyframes%20wk%7B0%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(0deg)%7D100%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(360deg)%7D%7D%40keyframes%20rb%7B0%25%2C100%25%7Bborder-color%3A%23ff0055%3Bbox-shadow%3A0%200%2012px%20rgba(255%2C0%2C85%2C.75)%2Cinset%200%200%2012px%20rgba(255%2C0%2C85%2C.65)%3Bopacity%3A.75%7D25%25%7Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C240%2C255%2C1)%2Cinset%200%200%2018px%20rgba(0%2C240%2C255%2C.9)%3Bopacity%3A1%7D50%25%7Bborder-color%3A%238a2be2%3Bbox-shadow%3A0%200%2014px%20rgba(138%2C43%2C226%2C.8)%2Cinset%200%200%2014px%20rgba(138%2C43%2C226%2C.7)%3Bopacity%3A.75%7D75%25%7Bborder-color%3A%2300ff88%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C255%2C136%2C1)%2Cinset%200%200%2018px%20rgba(0%2C255%2C136%2C.9)%3Bopacity%3A1%7D%7D%40keyframes%20gb%7B0%25%2C100%25%7Bborder-color%3A%23d4af37%3Bbox-shadow%3A0%200%2012px%20rgba(212%2C175%2C55%2C.65)%2Cinset%200%200%2012px%20rgba(212%2C175%2C55%2C.55)%3Bopacity%3A.75%7D50%25%7Bborder-color%3A%23ffe875%3Bbox-shadow%3A0%200%2024px%20rgba(255%2C215%2C0%2C1)%2Cinset%200%200%2018px%20rgba(255%2C215%2C0%2C.9)%3Bopacity%3A1%7D%7D.ctrl%7Bposition%3Aabsolute%3Btop%3A24px%3Bleft%3A50%25%3Btransform%3AtranslateX(-50%25)%3Bdisplay%3Aflex%3Bgap%3A10px%3Bbackground%3Argba(15%2C18%2C25%2C.94)%3Bpadding%3A12px%2018px%3Bborder-radius%3A12px%3Bborder%3A1px%20solid%20%233b4252%3Bopacity%3A0%3Btransition%3Aopacity%20.2s%20ease%3Bz-index%3A999%7Dbody%3Ahover%20.ctrl%7Bopacity%3A1%7Dbutton%7Bbackground%3A%23232834%3Bcolor%3A%23fff%3Bborder%3A1px%20solid%20%23475569%3Bpadding%3A8px%2014px%3Bborder-radius%3A6px%3Bfont-size%3A14px%3Bfont-weight%3A600%3Bcursor%3Apointer%7Dbutton%3Ahover%7Bbackground%3A%232563eb%3Bborder-color%3A%2360a5fa%7D%3C%2Fstyle%3E%3C%2Fhead%3E%3Cbody%20class%3D%22m2%22%3E%3Cdiv%20class%3D%22mask%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22fb%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22cr%22%3E%3Cdiv%20class%3D%22cb%22%3E%3C%2Fdiv%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22ctrl%22%3E%3Cbutton%20onclick%3D%22s('m1')%22%3E1.%20Walk%20Slow%20(Ctrl%2B1)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m2')%22%3E2.%20Worship%20Chase%20(Ctrl%2B2)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m3')%22%3E3.%20RGB%20Breath%20(Ctrl%2B3)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m4')%22%3E4.%20Royal%20Gold%20(Ctrl%2B4)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m5')%22%3E5.%20Static%20Frame%20(Ctrl%2B5)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m6')%22%3E6.%20Off%20(Ctrl%2B6)%3C%2Fbutton%3E%3C%2Fdiv%3E%3Cscript%3Efunction%20s(c)%7Bdocument.body.className%3Dc%7Ddocument.addEventListener('keydown'%2Cfunction(e)%7Bif(e.ctrlKey)%7Bif(e.key%3D%3D%3D'1')s('m1')%3Bif(e.key%3D%3D%3D'2')s('m2')%3Bif(e.key%3D%3D%3D'3')s('m3')%3Bif(e.key%3D%3D%3D'4')s('m4')%3Bif(e.key%3D%3D%3D'5')s('m5')%3Bif(e.key%3D%3D%3D'6')s('m6')%3B%7D%7D)%3B%3C%2Fscript%3E%3C%2Fbody%3E%3C%2Fhtml%3E",
+        "width": 2304,
+        "height": 512,
+        "fps": 60,
+        "fps_custom": true,
+        "shutdown": false,
+        "reroute_audio": false
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "ObsBrowser.Refresh": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Border Breathing Colors",
+      "uuid": "5d3a3d18-521f-4176-adaf-fa769d2f3fd2",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "data:text/html;charset=utf-8,%3C!DOCTYPE%20html%3E%3Chtml%3E%3Chead%3E%3Cstyle%3E*%7Bbox-sizing%3Aborder-box%3Bmargin%3A0%3Bpadding%3A0%7Dhtml%2Cbody%7Bwidth%3A2304px%3Bheight%3A512px%3Bbackground%3Atransparent%3Boverflow%3Ahidden%3Bfont-family%3Asans-serif%7D.mask%7Bposition%3Aabsolute%3Binset%3A0%3Bborder-radius%3A36px%3Bbox-shadow%3A0%200%200%2060px%20%23000%3Bz-index%3A20%3Bpointer-events%3Anone%7D.fb%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bborder%3A6px%20solid%20transparent%3Btransition%3Aall%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cr%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bpadding%3A6px%3B-webkit-mask%3Alinear-gradient(%23fff%200%200)%20content-box%2Clinear-gradient(%23fff%200%200)%3B-webkit-mask-composite%3Axor%3Bmask-composite%3Aexclude%3Boverflow%3Ahidden%3Btransition%3Aopacity%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cb%7Bposition%3Aabsolute%3Bwidth%3A2600px%3Bheight%3A2600px%3Btop%3A50%25%3Bleft%3A50%25%3Btransform%3Atranslate(-50%25%2C-50%25)%3Bbackground%3Aconic-gradient(from%200deg%2Ctransparent%200deg%2Ctransparent%20220deg%2C%23ff0055%20270deg%2C%2300f0ff%20315deg%2C%23fff%20350deg%2Ctransparent%20360deg)%7Dbody.m1%20.fb%2Cbody.m2%20.fb%7Bopacity%3A1%3Bborder-color%3A%23ffffff%7Dbody.m1%20.cr%7Bopacity%3A1%7Dbody.m1%20.cb%7Banimation%3Awk%207s%20linear%20infinite%7Dbody.m2%20.cr%7Bopacity%3A1%7Dbody.m2%20.cb%7Banimation%3Awk%202.2s%20linear%20infinite%7Dbody.m3%20.fb%7Bopacity%3A1%3Banimation%3Arb%206s%20ease-in-out%20infinite%7Dbody.m4%20.fb%7Bopacity%3A1%3Banimation%3Agb%204.5s%20ease-in-out%20infinite%7Dbody.m5%20.fb%7Bopacity%3A.95%3Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2014px%20rgba(0%2C240%2C255%2C.8)%2Cinset%200%200%2014px%20rgba(0%2C240%2C255%2C.7)%7Dbody.m6%20.fb%2Cbody.m6%20.cr%7Bopacity%3A0%7D%40keyframes%20wk%7B0%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(0deg)%7D100%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(360deg)%7D%7D%40keyframes%20rb%7B0%25%2C100%25%7Bborder-color%3A%23ff0055%3Bbox-shadow%3A0%200%2012px%20rgba(255%2C0%2C85%2C.75)%2Cinset%200%200%2012px%20rgba(255%2C0%2C85%2C.65)%3Bopacity%3A.75%7D25%25%7Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C240%2C255%2C1)%2Cinset%200%200%2018px%20rgba(0%2C240%2C255%2C.9)%3Bopacity%3A1%7D50%25%7Bborder-color%3A%238a2be2%3Bbox-shadow%3A0%200%2014px%20rgba(138%2C43%2C226%2C.8)%2Cinset%200%200%2014px%20rgba(138%2C43%2C226%2C.7)%3Bopacity%3A.75%7D75%25%7Bborder-color%3A%2300ff88%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C255%2C136%2C1)%2Cinset%200%200%2018px%20rgba(0%2C255%2C136%2C.9)%3Bopacity%3A1%7D%7D%40keyframes%20gb%7B0%25%2C100%25%7Bborder-color%3A%23d4af37%3Bbox-shadow%3A0%200%2012px%20rgba(212%2C175%2C55%2C.65)%2Cinset%200%200%2012px%20rgba(212%2C175%2C55%2C.55)%3Bopacity%3A.75%7D50%25%7Bborder-color%3A%23ffe875%3Bbox-shadow%3A0%200%2024px%20rgba(255%2C215%2C0%2C1)%2Cinset%200%200%2018px%20rgba(255%2C215%2C0%2C.9)%3Bopacity%3A1%7D%7D.ctrl%7Bposition%3Aabsolute%3Btop%3A24px%3Bleft%3A50%25%3Btransform%3AtranslateX(-50%25)%3Bdisplay%3Aflex%3Bgap%3A10px%3Bbackground%3Argba(15%2C18%2C25%2C.94)%3Bpadding%3A12px%2018px%3Bborder-radius%3A12px%3Bborder%3A1px%20solid%20%233b4252%3Bopacity%3A0%3Btransition%3Aopacity%20.2s%20ease%3Bz-index%3A999%7Dbody%3Ahover%20.ctrl%7Bopacity%3A1%7Dbutton%7Bbackground%3A%23232834%3Bcolor%3A%23fff%3Bborder%3A1px%20solid%20%23475569%3Bpadding%3A8px%2014px%3Bborder-radius%3A6px%3Bfont-size%3A14px%3Bfont-weight%3A600%3Bcursor%3Apointer%7Dbutton%3Ahover%7Bbackground%3A%232563eb%3Bborder-color%3A%2360a5fa%7D%3C%2Fstyle%3E%3C%2Fhead%3E%3Cbody%20class%3D%22m3%22%3E%3Cdiv%20class%3D%22mask%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22fb%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22cr%22%3E%3Cdiv%20class%3D%22cb%22%3E%3C%2Fdiv%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22ctrl%22%3E%3Cbutton%20onclick%3D%22s('m1')%22%3E1.%20Walk%20Slow%20(Ctrl%2B1)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m2')%22%3E2.%20Worship%20Chase%20(Ctrl%2B2)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m3')%22%3E3.%20RGB%20Breath%20(Ctrl%2B3)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m4')%22%3E4.%20Royal%20Gold%20(Ctrl%2B4)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m5')%22%3E5.%20Static%20Frame%20(Ctrl%2B5)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m6')%22%3E6.%20Off%20(Ctrl%2B6)%3C%2Fbutton%3E%3C%2Fdiv%3E%3Cscript%3Efunction%20s(c)%7Bdocument.body.className%3Dc%7Ddocument.addEventListener('keydown'%2Cfunction(e)%7Bif(e.ctrlKey)%7Bif(e.key%3D%3D%3D'1')s('m1')%3Bif(e.key%3D%3D%3D'2')s('m2')%3Bif(e.key%3D%3D%3D'3')s('m3')%3Bif(e.key%3D%3D%3D'4')s('m4')%3Bif(e.key%3D%3D%3D'5')s('m5')%3Bif(e.key%3D%3D%3D'6')s('m6')%3B%7D%7D)%3B%3C%2Fscript%3E%3C%2Fbody%3E%3C%2Fhtml%3E",
+        "width": 2304,
+        "height": 512,
+        "fps": 60,
+        "fps_custom": true,
+        "shutdown": false,
+        "reroute_audio": false
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "ObsBrowser.Refresh": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Border Gold Glow",
+      "uuid": "c3e9bf61-8a7c-4b8a-8b0a-e84b0133a2cb",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "data:text/html;charset=utf-8,%3C!DOCTYPE%20html%3E%3Chtml%3E%3Chead%3E%3Cstyle%3E*%7Bbox-sizing%3Aborder-box%3Bmargin%3A0%3Bpadding%3A0%7Dhtml%2Cbody%7Bwidth%3A2304px%3Bheight%3A512px%3Bbackground%3Atransparent%3Boverflow%3Ahidden%3Bfont-family%3Asans-serif%7D.mask%7Bposition%3Aabsolute%3Binset%3A0%3Bborder-radius%3A36px%3Bbox-shadow%3A0%200%200%2060px%20%23000%3Bz-index%3A20%3Bpointer-events%3Anone%7D.fb%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bborder%3A6px%20solid%20transparent%3Btransition%3Aall%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cr%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bpadding%3A6px%3B-webkit-mask%3Alinear-gradient(%23fff%200%200)%20content-box%2Clinear-gradient(%23fff%200%200)%3B-webkit-mask-composite%3Axor%3Bmask-composite%3Aexclude%3Boverflow%3Ahidden%3Btransition%3Aopacity%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cb%7Bposition%3Aabsolute%3Bwidth%3A2600px%3Bheight%3A2600px%3Btop%3A50%25%3Bleft%3A50%25%3Btransform%3Atranslate(-50%25%2C-50%25)%3Bbackground%3Aconic-gradient(from%200deg%2Ctransparent%200deg%2Ctransparent%20220deg%2C%23ff0055%20270deg%2C%2300f0ff%20315deg%2C%23fff%20350deg%2Ctransparent%20360deg)%7Dbody.m1%20.fb%2Cbody.m2%20.fb%7Bopacity%3A1%3Bborder-color%3A%23ffffff%7Dbody.m1%20.cr%7Bopacity%3A1%7Dbody.m1%20.cb%7Banimation%3Awk%207s%20linear%20infinite%7Dbody.m2%20.cr%7Bopacity%3A1%7Dbody.m2%20.cb%7Banimation%3Awk%202.2s%20linear%20infinite%7Dbody.m3%20.fb%7Bopacity%3A1%3Banimation%3Arb%206s%20ease-in-out%20infinite%7Dbody.m4%20.fb%7Bopacity%3A1%3Banimation%3Agb%204.5s%20ease-in-out%20infinite%7Dbody.m5%20.fb%7Bopacity%3A.95%3Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2014px%20rgba(0%2C240%2C255%2C.8)%2Cinset%200%200%2014px%20rgba(0%2C240%2C255%2C.7)%7Dbody.m6%20.fb%2Cbody.m6%20.cr%7Bopacity%3A0%7D%40keyframes%20wk%7B0%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(0deg)%7D100%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(360deg)%7D%7D%40keyframes%20rb%7B0%25%2C100%25%7Bborder-color%3A%23ff0055%3Bbox-shadow%3A0%200%2012px%20rgba(255%2C0%2C85%2C.75)%2Cinset%200%200%2012px%20rgba(255%2C0%2C85%2C.65)%3Bopacity%3A.75%7D25%25%7Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C240%2C255%2C1)%2Cinset%200%200%2018px%20rgba(0%2C240%2C255%2C.9)%3Bopacity%3A1%7D50%25%7Bborder-color%3A%238a2be2%3Bbox-shadow%3A0%200%2014px%20rgba(138%2C43%2C226%2C.8)%2Cinset%200%200%2014px%20rgba(138%2C43%2C226%2C.7)%3Bopacity%3A.75%7D75%25%7Bborder-color%3A%2300ff88%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C255%2C136%2C1)%2Cinset%200%200%2018px%20rgba(0%2C255%2C136%2C.9)%3Bopacity%3A1%7D%7D%40keyframes%20gb%7B0%25%2C100%25%7Bborder-color%3A%23d4af37%3Bbox-shadow%3A0%200%2012px%20rgba(212%2C175%2C55%2C.65)%2Cinset%200%200%2012px%20rgba(212%2C175%2C55%2C.55)%3Bopacity%3A.75%7D50%25%7Bborder-color%3A%23ffe875%3Bbox-shadow%3A0%200%2024px%20rgba(255%2C215%2C0%2C1)%2Cinset%200%200%2018px%20rgba(255%2C215%2C0%2C.9)%3Bopacity%3A1%7D%7D.ctrl%7Bposition%3Aabsolute%3Btop%3A24px%3Bleft%3A50%25%3Btransform%3AtranslateX(-50%25)%3Bdisplay%3Aflex%3Bgap%3A10px%3Bbackground%3Argba(15%2C18%2C25%2C.94)%3Bpadding%3A12px%2018px%3Bborder-radius%3A12px%3Bborder%3A1px%20solid%20%233b4252%3Bopacity%3A0%3Btransition%3Aopacity%20.2s%20ease%3Bz-index%3A999%7Dbody%3Ahover%20.ctrl%7Bopacity%3A1%7Dbutton%7Bbackground%3A%23232834%3Bcolor%3A%23fff%3Bborder%3A1px%20solid%20%23475569%3Bpadding%3A8px%2014px%3Bborder-radius%3A6px%3Bfont-size%3A14px%3Bfont-weight%3A600%3Bcursor%3Apointer%7Dbutton%3Ahover%7Bbackground%3A%232563eb%3Bborder-color%3A%2360a5fa%7D%3C%2Fstyle%3E%3C%2Fhead%3E%3Cbody%20class%3D%22m4%22%3E%3Cdiv%20class%3D%22mask%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22fb%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22cr%22%3E%3Cdiv%20class%3D%22cb%22%3E%3C%2Fdiv%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22ctrl%22%3E%3Cbutton%20onclick%3D%22s('m1')%22%3E1.%20Walk%20Slow%20(Ctrl%2B1)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m2')%22%3E2.%20Worship%20Chase%20(Ctrl%2B2)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m3')%22%3E3.%20RGB%20Breath%20(Ctrl%2B3)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m4')%22%3E4.%20Royal%20Gold%20(Ctrl%2B4)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m5')%22%3E5.%20Static%20Frame%20(Ctrl%2B5)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m6')%22%3E6.%20Off%20(Ctrl%2B6)%3C%2Fbutton%3E%3C%2Fdiv%3E%3Cscript%3Efunction%20s(c)%7Bdocument.body.className%3Dc%7Ddocument.addEventListener('keydown'%2Cfunction(e)%7Bif(e.ctrlKey)%7Bif(e.key%3D%3D%3D'1')s('m1')%3Bif(e.key%3D%3D%3D'2')s('m2')%3Bif(e.key%3D%3D%3D'3')s('m3')%3Bif(e.key%3D%3D%3D'4')s('m4')%3Bif(e.key%3D%3D%3D'5')s('m5')%3Bif(e.key%3D%3D%3D'6')s('m6')%3B%7D%7D)%3B%3C%2Fscript%3E%3C%2Fbody%3E%3C%2Fhtml%3E",
+        "width": 2304,
+        "height": 512,
+        "fps": 60,
+        "fps_custom": true,
+        "shutdown": false,
+        "reroute_audio": false
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "ObsBrowser.Refresh": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Border Steady Frame",
+      "uuid": "ee622df5-a329-4e5c-8385-0cb5a888fcef",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "data:text/html;charset=utf-8,%3C!DOCTYPE%20html%3E%3Chtml%3E%3Chead%3E%3Cstyle%3E*%7Bbox-sizing%3Aborder-box%3Bmargin%3A0%3Bpadding%3A0%7Dhtml%2Cbody%7Bwidth%3A2304px%3Bheight%3A512px%3Bbackground%3Atransparent%3Boverflow%3Ahidden%3Bfont-family%3Asans-serif%7D.mask%7Bposition%3Aabsolute%3Binset%3A0%3Bborder-radius%3A36px%3Bbox-shadow%3A0%200%200%2060px%20%23000%3Bz-index%3A20%3Bpointer-events%3Anone%7D.fb%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bborder%3A6px%20solid%20transparent%3Btransition%3Aall%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cr%7Bposition%3Aabsolute%3Binset%3A0px%3Bborder-radius%3A32px%3Bpadding%3A6px%3B-webkit-mask%3Alinear-gradient(%23fff%200%200)%20content-box%2Clinear-gradient(%23fff%200%200)%3B-webkit-mask-composite%3Axor%3Bmask-composite%3Aexclude%3Boverflow%3Ahidden%3Btransition%3Aopacity%20.5s%20ease%3Bpointer-events%3Anone%3Bopacity%3A0%7D.cb%7Bposition%3Aabsolute%3Bwidth%3A2600px%3Bheight%3A2600px%3Btop%3A50%25%3Bleft%3A50%25%3Btransform%3Atranslate(-50%25%2C-50%25)%3Bbackground%3Aconic-gradient(from%200deg%2Ctransparent%200deg%2Ctransparent%20220deg%2C%23ff0055%20270deg%2C%2300f0ff%20315deg%2C%23fff%20350deg%2Ctransparent%20360deg)%7Dbody.m1%20.fb%2Cbody.m2%20.fb%7Bopacity%3A1%3Bborder-color%3A%23ffffff%7Dbody.m1%20.cr%7Bopacity%3A1%7Dbody.m1%20.cb%7Banimation%3Awk%207s%20linear%20infinite%7Dbody.m2%20.cr%7Bopacity%3A1%7Dbody.m2%20.cb%7Banimation%3Awk%202.2s%20linear%20infinite%7Dbody.m3%20.fb%7Bopacity%3A1%3Banimation%3Arb%206s%20ease-in-out%20infinite%7Dbody.m4%20.fb%7Bopacity%3A1%3Banimation%3Agb%204.5s%20ease-in-out%20infinite%7Dbody.m5%20.fb%7Bopacity%3A.95%3Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2014px%20rgba(0%2C240%2C255%2C.8)%2Cinset%200%200%2014px%20rgba(0%2C240%2C255%2C.7)%7Dbody.m6%20.fb%2Cbody.m6%20.cr%7Bopacity%3A0%7D%40keyframes%20wk%7B0%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(0deg)%7D100%25%7Btransform%3Atranslate(-50%25%2C-50%25)%20rotate(360deg)%7D%7D%40keyframes%20rb%7B0%25%2C100%25%7Bborder-color%3A%23ff0055%3Bbox-shadow%3A0%200%2012px%20rgba(255%2C0%2C85%2C.75)%2Cinset%200%200%2012px%20rgba(255%2C0%2C85%2C.65)%3Bopacity%3A.75%7D25%25%7Bborder-color%3A%2300f0ff%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C240%2C255%2C1)%2Cinset%200%200%2018px%20rgba(0%2C240%2C255%2C.9)%3Bopacity%3A1%7D50%25%7Bborder-color%3A%238a2be2%3Bbox-shadow%3A0%200%2014px%20rgba(138%2C43%2C226%2C.8)%2Cinset%200%200%2014px%20rgba(138%2C43%2C226%2C.7)%3Bopacity%3A.75%7D75%25%7Bborder-color%3A%2300ff88%3Bbox-shadow%3A0%200%2022px%20rgba(0%2C255%2C136%2C1)%2Cinset%200%200%2018px%20rgba(0%2C255%2C136%2C.9)%3Bopacity%3A1%7D%7D%40keyframes%20gb%7B0%25%2C100%25%7Bborder-color%3A%23d4af37%3Bbox-shadow%3A0%200%2012px%20rgba(212%2C175%2C55%2C.65)%2Cinset%200%200%2012px%20rgba(212%2C175%2C55%2C.55)%3Bopacity%3A.75%7D50%25%7Bborder-color%3A%23ffe875%3Bbox-shadow%3A0%200%2024px%20rgba(255%2C215%2C0%2C1)%2Cinset%200%200%2018px%20rgba(255%2C215%2C0%2C.9)%3Bopacity%3A1%7D%7D.ctrl%7Bposition%3Aabsolute%3Btop%3A24px%3Bleft%3A50%25%3Btransform%3AtranslateX(-50%25)%3Bdisplay%3Aflex%3Bgap%3A10px%3Bbackground%3Argba(15%2C18%2C25%2C.94)%3Bpadding%3A12px%2018px%3Bborder-radius%3A12px%3Bborder%3A1px%20solid%20%233b4252%3Bopacity%3A0%3Btransition%3Aopacity%20.2s%20ease%3Bz-index%3A999%7Dbody%3Ahover%20.ctrl%7Bopacity%3A1%7Dbutton%7Bbackground%3A%23232834%3Bcolor%3A%23fff%3Bborder%3A1px%20solid%20%23475569%3Bpadding%3A8px%2014px%3Bborder-radius%3A6px%3Bfont-size%3A14px%3Bfont-weight%3A600%3Bcursor%3Apointer%7Dbutton%3Ahover%7Bbackground%3A%232563eb%3Bborder-color%3A%2360a5fa%7D%3C%2Fstyle%3E%3C%2Fhead%3E%3Cbody%20class%3D%22m5%22%3E%3Cdiv%20class%3D%22mask%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22fb%22%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22cr%22%3E%3Cdiv%20class%3D%22cb%22%3E%3C%2Fdiv%3E%3C%2Fdiv%3E%3Cdiv%20class%3D%22ctrl%22%3E%3Cbutton%20onclick%3D%22s('m1')%22%3E1.%20Walk%20Slow%20(Ctrl%2B1)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m2')%22%3E2.%20Worship%20Chase%20(Ctrl%2B2)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m3')%22%3E3.%20RGB%20Breath%20(Ctrl%2B3)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m4')%22%3E4.%20Royal%20Gold%20(Ctrl%2B4)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m5')%22%3E5.%20Static%20Frame%20(Ctrl%2B5)%3C%2Fbutton%3E%3Cbutton%20onclick%3D%22s('m6')%22%3E6.%20Off%20(Ctrl%2B6)%3C%2Fbutton%3E%3C%2Fdiv%3E%3Cscript%3Efunction%20s(c)%7Bdocument.body.className%3Dc%7Ddocument.addEventListener('keydown'%2Cfunction(e)%7Bif(e.ctrlKey)%7Bif(e.key%3D%3D%3D'1')s('m1')%3Bif(e.key%3D%3D%3D'2')s('m2')%3Bif(e.key%3D%3D%3D'3')s('m3')%3Bif(e.key%3D%3D%3D'4')s('m4')%3Bif(e.key%3D%3D%3D'5')s('m5')%3Bif(e.key%3D%3D%3D'6')s('m6')%3B%7D%7D)%3B%3C%2Fscript%3E%3C%2Fbody%3E%3C%2Fhtml%3E",
+        "width": 2304,
+        "height": 512,
+        "fps": 60,
+        "fps_custom": true,
+        "shutdown": false,
+        "reroute_audio": false
+      },
+      "mixers": 63,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "libobs.mute": [],
+        "libobs.unmute": [],
+        "libobs.monitor-on": [],
+        "libobs.monitor-off": [],
+        "libobs.push-to-mute": [],
+        "libobs.push-to-talk": [],
+        "ObsBrowser.Refresh": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Main Service",
+      "uuid": "acfa2f93-d6c9-4d8c-8f5c-bee1bd2af338",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "items": [
+          {
+            "name": "Left Zone",
+            "source_uuid": "aefd1371-fd20-4496-bfed-c9b32eddac03",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Center Zone",
+            "source_uuid": "a0d062e5-1c07-4a21-b0fa-6589c35c0c9f",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 2,
+            "group_item_backup": false,
+            "pos": {
+              "x": 768,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Right Zone",
+            "source_uuid": "938ee3a6-304f-405c-a04c-e0a6682539a9",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 3,
+            "group_item_backup": false,
+            "pos": {
+              "x": 1536,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Border Frame",
+            "source_uuid": "40da22ea-c671-41b8-ab41-f0f0061a80ab",
+            "visible": true,
+            "locked": true,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 4,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ],
+        "id_counter": 4,
+        "custom_size": false
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [
+          {
+            "key": "OBS_KEY_F10"
+          }
+        ],
+        "libobs.show_scene_item.1": [],
+        "libobs.hide_scene_item.1": [],
+        "libobs.show_scene_item.2": [],
+        "libobs.hide_scene_item.2": [],
+        "libobs.show_scene_item.3": [],
+        "libobs.hide_scene_item.3": [],
+        "libobs.show_scene_item.4": [],
+        "libobs.hide_scene_item.4": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Wide Video",
+      "uuid": "81ce10e5-6490-421a-8905-585cac4373dd",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "items": [
+          {
+            "name": "Full Wall Loop",
+            "source_uuid": "3101710c-6635-46aa-8ee8-1121a7f53f67",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2280,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Center Video",
+            "source_uuid": "81992e44-c69e-471a-b074-5dcabf7310e8",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 2,
+            "group_item_backup": false,
+            "pos": {
+              "x": 709,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 886,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Border Frame",
+            "source_uuid": "40da22ea-c671-41b8-ab41-f0f0061a80ab",
+            "visible": true,
+            "locked": true,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 3,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ],
+        "id_counter": 3,
+        "custom_size": false
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [
+          {
+            "key": "OBS_KEY_F11"
+          }
+        ],
+        "libobs.show_scene_item.1": [],
+        "libobs.hide_scene_item.1": [],
+        "libobs.show_scene_item.2": [],
+        "libobs.hide_scene_item.2": [],
+        "libobs.show_scene_item.3": [],
+        "libobs.hide_scene_item.3": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Full Wall Picture",
+      "uuid": "13b12cb0-bb76-46a0-9912-b8b07cd271d4",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "items": [
+          {
+            "name": "Full Wall Loop",
+            "source_uuid": "3101710c-6635-46aa-8ee8-1121a7f53f67",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2280,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Border Frame",
+            "source_uuid": "40da22ea-c671-41b8-ab41-f0f0061a80ab",
+            "visible": true,
+            "locked": true,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 2,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ],
+        "id_counter": 2,
+        "custom_size": false
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [
+          {
+            "key": "OBS_KEY_F12"
+          }
+        ],
+        "libobs.show_scene_item.1": [],
+        "libobs.hide_scene_item.1": [],
+        "libobs.show_scene_item.2": [],
+        "libobs.hide_scene_item.2": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Left Zone",
+      "uuid": "aefd1371-fd20-4496-bfed-c9b32eddac03",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "items": [
+          {
+            "name": "Backdrop Video",
+            "source_uuid": "dc2aeda0-1e21-493f-8cb2-9778192d34a4",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Scripture",
+            "source_uuid": "513d2bb2-09d4-4ef2-8507-b9df014eba6e",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 2,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 52
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 408
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Camera",
+            "source_uuid": "d62ad5cb-3b31-4c8d-a67e-4b0fbcd18b30",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 3,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ],
+        "id_counter": 5,
+        "custom_size": false
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [],
+        "libobs.show_scene_item.1": [
+          {
+            "key": "OBS_KEY_F3"
+          }
+        ],
+        "libobs.hide_scene_item.1": [
+          {
+            "key": "OBS_KEY_F1"
+          },
+          {
+            "key": "OBS_KEY_F2"
+          }
+        ],
+        "libobs.show_scene_item.2": [
+          {
+            "key": "OBS_KEY_F2"
+          }
+        ],
+        "libobs.hide_scene_item.2": [
+          {
+            "key": "OBS_KEY_F1"
+          },
+          {
+            "key": "OBS_KEY_F3"
+          }
+        ],
+        "libobs.show_scene_item.3": [
+          {
+            "key": "OBS_KEY_F1"
+          }
+        ],
+        "libobs.hide_scene_item.3": [
+          {
+            "key": "OBS_KEY_F2"
+          },
+          {
+            "key": "OBS_KEY_F3"
+          }
+        ]
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Center Zone",
+      "uuid": "a0d062e5-1c07-4a21-b0fa-6589c35c0c9f",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "items": [
+          {
+            "name": "Branding Video",
+            "source_uuid": "32d09901-c084-4cd5-af5a-5792ac2206b8",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Scripture",
+            "source_uuid": "513d2bb2-09d4-4ef2-8507-b9df014eba6e",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 2,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 52
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 408
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Camera",
+            "source_uuid": "d62ad5cb-3b31-4c8d-a67e-4b0fbcd18b30",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 3,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ],
+        "id_counter": 5,
+        "custom_size": false
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [],
+        "libobs.show_scene_item.1": [
+          {
+            "key": "OBS_KEY_F6"
+          }
+        ],
+        "libobs.hide_scene_item.1": [
+          {
+            "key": "OBS_KEY_F4"
+          },
+          {
+            "key": "OBS_KEY_F5"
+          }
+        ],
+        "libobs.show_scene_item.2": [
+          {
+            "key": "OBS_KEY_F5"
+          }
+        ],
+        "libobs.hide_scene_item.2": [
+          {
+            "key": "OBS_KEY_F4"
+          },
+          {
+            "key": "OBS_KEY_F6"
+          }
+        ],
+        "libobs.show_scene_item.3": [
+          {
+            "key": "OBS_KEY_F4"
+          }
+        ],
+        "libobs.hide_scene_item.3": [
+          {
+            "key": "OBS_KEY_F5"
+          },
+          {
+            "key": "OBS_KEY_F6"
+          }
+        ]
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Right Zone",
+      "uuid": "938ee3a6-304f-405c-a04c-e0a6682539a9",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "items": [
+          {
+            "name": "Backdrop Video",
+            "source_uuid": "dc2aeda0-1e21-493f-8cb2-9778192d34a4",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Scripture",
+            "source_uuid": "513d2bb2-09d4-4ef2-8507-b9df014eba6e",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 2,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 52
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 408
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Camera",
+            "source_uuid": "d62ad5cb-3b31-4c8d-a67e-4b0fbcd18b30",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 3,
+            "group_item_backup": false,
+            "pos": {
+              "x": 12,
+              "y": 12
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 744,
+              "y": 488
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ],
+        "id_counter": 5,
+        "custom_size": false
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [],
+        "libobs.show_scene_item.1": [
+          {
+            "key": "OBS_KEY_F9"
+          }
+        ],
+        "libobs.hide_scene_item.1": [
+          {
+            "key": "OBS_KEY_F7"
+          },
+          {
+            "key": "OBS_KEY_F8"
+          }
+        ],
+        "libobs.show_scene_item.2": [
+          {
+            "key": "OBS_KEY_F8"
+          }
+        ],
+        "libobs.hide_scene_item.2": [
+          {
+            "key": "OBS_KEY_F7"
+          },
+          {
+            "key": "OBS_KEY_F9"
+          }
+        ],
+        "libobs.show_scene_item.3": [
+          {
+            "key": "OBS_KEY_F7"
+          }
+        ],
+        "libobs.hide_scene_item.3": [
+          {
+            "key": "OBS_KEY_F8"
+          },
+          {
+            "key": "OBS_KEY_F9"
+          }
+        ]
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Border Frame",
+      "uuid": "40da22ea-c671-41b8-ab41-f0f0061a80ab",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "items": [
+          {
+            "name": "Border Walk Slow",
+            "source_uuid": "606559e3-a693-4e3f-8a64-517a62fd76d4",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Border Fast Chase",
+            "source_uuid": "c946be9b-e153-40e2-b0a1-79dd052c8235",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 2,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Border Breathing Colors",
+            "source_uuid": "5d3a3d18-521f-4176-adaf-fa769d2f3fd2",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 3,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Border Gold Glow",
+            "source_uuid": "c3e9bf61-8a7c-4b8a-8b0a-e84b0133a2cb",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 4,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Border Steady Frame",
+            "source_uuid": "ee622df5-a329-4e5c-8385-0cb5a888fcef",
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 5,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ],
+        "id_counter": 5,
+        "custom_size": false
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [],
+        "libobs.show_scene_item.1": [
+          {
+            "control": true,
+            "key": "OBS_KEY_1"
+          }
+        ],
+        "libobs.hide_scene_item.1": [
+          {
+            "control": true,
+            "key": "OBS_KEY_2"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_3"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_4"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_5"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_6"
+          }
+        ],
+        "libobs.show_scene_item.2": [
+          {
+            "control": true,
+            "key": "OBS_KEY_2"
+          }
+        ],
+        "libobs.hide_scene_item.2": [
+          {
+            "control": true,
+            "key": "OBS_KEY_1"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_3"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_4"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_5"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_6"
+          }
+        ],
+        "libobs.show_scene_item.3": [
+          {
+            "control": true,
+            "key": "OBS_KEY_3"
+          }
+        ],
+        "libobs.hide_scene_item.3": [
+          {
+            "control": true,
+            "key": "OBS_KEY_1"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_2"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_4"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_5"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_6"
+          }
+        ],
+        "libobs.show_scene_item.4": [
+          {
+            "control": true,
+            "key": "OBS_KEY_4"
+          }
+        ],
+        "libobs.hide_scene_item.4": [
+          {
+            "control": true,
+            "key": "OBS_KEY_1"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_2"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_3"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_5"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_6"
+          }
+        ],
+        "libobs.show_scene_item.5": [
+          {
+            "control": true,
+            "key": "OBS_KEY_5"
+          }
+        ],
+        "libobs.hide_scene_item.5": [
+          {
+            "control": true,
+            "key": "OBS_KEY_1"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_2"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_3"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_4"
+          },
+          {
+            "control": true,
+            "key": "OBS_KEY_6"
+          }
+        ]
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    },
+    {
+      "prev_ver": 553648131,
+      "name": "Small Wall Test",
+      "uuid": "d9115312-b208-42f9-85e9-67073c940b24",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "id_counter": 1,
+        "custom_size": false,
+        "items": [
+          {
+            "name": "Main Service",
+            "source_uuid": "acfa2f93-d6c9-4d8c-8f5c-bee1bd2af338",
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "id": 1,
+            "group_item_backup": false,
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 2304,
+              "y": 512
+            },
+            "scale_filter": "disable",
+            "blend_method": "default",
+            "blend_type": "normal",
+            "show_transition": {
+              "duration": 0
+            },
+            "hide_transition": {
+              "duration": 0
+            },
+            "private_settings": {}
+          }
+        ]
+      },
+      "mixers": 0,
+      "sync": 0,
+      "flags": 0,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "push-to-mute": false,
+      "push-to-mute-delay": 0,
+      "push-to-talk": false,
+      "push-to-talk-delay": 0,
+      "hotkeys": {
+        "OBSBasic.SelectScene": [],
+        "libobs.show_scene_item.1": [],
+        "libobs.hide_scene_item.1": []
+      },
+      "deinterlace_mode": 0,
+      "deinterlace_field_order": 0,
+      "monitoring_type": 0,
+      "monitoring_enabled": false,
+      "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
+      "private_settings": {}
+    }
+  ],
+  "groups": [],
+  "scene_order": [
+    {
+      "name": "Main Service"
+    },
+    {
+      "name": "Small Wall Test"
+    },
+    {
+      "name": "Wide Video"
+    },
+    {
+      "name": "Full Wall Picture"
+    },
+    {
+      "name": "Left Zone"
+    },
+    {
+      "name": "Center Zone"
+    },
+    {
+      "name": "Right Zone"
+    },
+    {
+      "name": "Border Frame"
+    }
+  ],
+  "current_scene": "Wide Video",
+  "current_program_scene": "Main Service",
+  "canvases": [],
+  "current_transition": "Fade",
+  "transition_duration": 300,
+  "transitions": [],
+  "quick_transitions": [],
+  "saved_projectors": [
+    {
+      "monitor": 1,
+      "type": 3,
+      "geometry": "AdnQywADAAAAAAeIAAAAAAAAEHcAAAH3AAAHgAAAAAAAABB/AAAB/wAAAAEAAAAACQAAAAeAAAAAAAAAEH8AAAH/",
+      "alwaysOnTopOverridden": false
+    }
+  ],
+  "preview_locked": false,
+  "scaling_enabled": false,
+  "scaling_level": -31,
+  "scaling_off_x": 0,
+  "scaling_off_y": 0,
+  "virtual-camera": {
+    "type2": 3
+  },
+  "modules": {
+    "scripts-tool": [],
+    "output-timer": {
+      "streamTimerHours": 0,
+      "streamTimerMinutes": 0,
+      "streamTimerSeconds": 0,
+      "recordTimerHours": 0,
+      "recordTimerMinutes": 0,
+      "recordTimerSeconds": 0,
+      "autoStartStreamTimer": false,
+      "autoStartRecordTimer": false,
+      "pauseRecordTimer": false
+    },
+    "auto-scene-switcher": {
+      "interval": 300,
+      "non_matching_scene": "",
+      "switch_if_not_matching": false,
+      "active": false,
+      "switches": []
+    },
+    "captions": {
+      "source": "",
+      "enabled": false,
+      "lang_id": 1033,
+      "provider": "mssapi"
+    }
+  },
+  "version": 1
+}
