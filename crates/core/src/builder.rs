@@ -69,6 +69,74 @@ pub fn render_basic_ini(template: &str, profile_name: &str, width: u32, height: 
     out.join("\n") + "\n"
 }
 
+/// Pure build plan consumed by the OBS-facing generator (§8.2):
+/// canvas size, zone spans + assignments, wide scene, border.
+/// No OBS JSON is produced here — that layer is validated against the
+/// canonical manifest in the Phase 0 builder spike (post-service).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuilderPlan {
+    pub profile_name: String,
+    pub collection_name: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub zones: Vec<PlannedZone>,
+    pub wide_source: crate::settings::SourceKind,
+    pub border_style: u8,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlannedZone {
+    pub id: String,
+    pub x: u32,
+    pub width: u32,
+    pub source: crate::settings::SourceKind,
+}
+
+/// Zone ids by position (left/center/right…, then zone-<n> beyond three).
+fn zone_id(index: usize) -> String {
+    match index {
+        0 => "left".into(),
+        1 => "center".into(),
+        2 => "right".into(),
+        _ => format!("zone{}", index + 1),
+    }
+}
+
+/// Build the plan for a layout + assignments. Zones are partitioned from
+/// the screen width (§7.3); assignments missing for a zone default Blank.
+pub fn build_plan(
+    width: u32,
+    height: u32,
+    assignments: &[(String, crate::settings::SourceKind)],
+    wide_source: crate::settings::SourceKind,
+    border_style: u8,
+) -> BuilderPlan {
+    let spans = crate::zones::partition_zones(width);
+    let zones = spans
+        .iter()
+        .map(|s| {
+            let id = zone_id(s.index);
+            let source = assignments
+                .iter()
+                .find(|(aid, _)| *aid == id)
+                .map(|(_, src)| src.clone())
+                .unwrap_or(crate::settings::SourceKind::Blank);
+            PlannedZone { id, x: s.x, width: s.width, source }
+        })
+        .collect();
+    BuilderPlan {
+        profile_name: format!("LED_Wall_{width}x{height}"),
+        collection_name: format!("LED_{width}x{height}_Wall"),
+        width,
+        height,
+        fps: 60,
+        zones,
+        wide_source,
+        border_style,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,6 +158,30 @@ mod tests {
         assert!(ini.contains("ScaleType=bicubic"));
         assert!(ini.contains("SampleRate=48000"));
         assert!(!ini.contains("1920"));
+    }
+
+    #[test]
+    fn plan_for_full_wall() {
+        use crate::settings::SourceKind;
+        let plan = build_plan(
+            2304,
+            512,
+            &[
+                ("left".into(), SourceKind::LiveCamera),
+                ("center".into(), SourceKind::Scripture),
+            ],
+            SourceKind::Scripture,
+            3,
+        );
+        assert_eq!(plan.profile_name, "LED_Wall_2304x512");
+        assert_eq!(plan.fps, 60);
+        assert_eq!(plan.zones.len(), 3);
+        assert_eq!(plan.zones[0].source, SourceKind::LiveCamera);
+        assert_eq!(plan.zones[1].source, SourceKind::Scripture);
+        assert_eq!(plan.zones[2].source, SourceKind::Blank); // unassigned → Blank
+        assert_eq!(plan.zones[2].x, 1536);
+        assert_eq!(plan.wide_source, SourceKind::Scripture);
+        assert_eq!(plan.border_style, 3);
     }
 
     #[test]
