@@ -4,6 +4,17 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Release zip assembly (`scripts/package.ps1`) ✅
+- **Script:** builds shim+installer (Release), stages payload via CMake install, lays out
+  `ledwall-installer.exe` + `ledwall-control/{dll,helper.exe,data/locale/}` + `SHA256SUMS.txt`,
+  zips with System32 tar (bsdtar), prints zip SHA-256 for release notes. Run with
+  `powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-SkipBuild]`.
+- **Verified:** zip extracted to a clean temp dir; the extracted `ledwall-installer.exe --dry-run`
+  finds the payload beside it by default and prints the exact 3-file plan. (Real install still
+  gated on OBS being closed — user's OBS instance currently running, untouched.)
+- **Next:** settings persistence (module config path); hotkeys for generated collections; ATEM
+  oracle when reachable; v0.1 exit-gate rehearsal on a fresh-machine path (installer → OBS load).
+
 ## 2026-12-31 — Setup tab + first-load prompt wired ✅ (compile-verified)
 - **Core:** `Settings::needs_first_run_setup()` (no layout chosen) + test. **Plugin:** handle now
   owns in-memory `Settings`; `setup_status` action returns JSON state, `setup_complete` records a
