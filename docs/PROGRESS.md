@@ -4,6 +4,14 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Testkit ATEM fixture scaffolding (scrub + JSONL session loader) ✅
+- **`crates/testkit`:** `scrub_text` (protokit choke point), `find_secret_labels`/`assert_no_secrets`
+  gate (a capture with secret-like labels is refused, never committed raw), hex decoding, and a
+  JSONL ATEM session loader (`{"dir":"in"|"out","hex":"..."}` lines + note lines) ready for the
+  Phase 0 oracle capture. Tests 4 passed; **workspace 75 passed**.
+- **Next (offline until service ends):** v0.1 exit-gate checklist doc; post-service queue already
+  recorded (OBS load checks, USB transport status read, ATEM capture).
+
 ## 2026-12-31 — Full packaging regression after hotkeys/settings/session slices ✅
 - `scripts/package.ps1` (full build) green: shim + installer rebuild, payload staging, zip with
   SHA256SUMS; extracted-zip installer `--dry-run` finds payload beside it and prints the 3-file plan.

@@ -8,3 +8,4 @@ description = "Dev-only testkit: fixture loaders, fake ATEM daemon, fake serial 
 
 [dependencies]
 protokit = { path = "../protokit" }
+serde_json = "1"
