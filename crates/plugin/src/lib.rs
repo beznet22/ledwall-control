@@ -223,6 +223,27 @@ fn setup_complete(settings: &mut core::settings::Settings, args: &serde_json::Va
     setup_status_json(settings)
 }
 
+/// Replace the handle's settings from JSON text (forward-migrating via
+/// `Settings::from_json`). Returns 1 on success, 0 on null/invalid input.
+/// The shim loads `<module config>/settings.json` at startup and calls this.
+///
+/// # Safety
+/// `h` must be a live handle; `json` a valid NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn lw_apply_settings_json(h: *mut LwHandle, json: *const c_char) -> c_int {
+    if h.is_null() || json.is_null() {
+        return 0;
+    }
+    let text = std::ffi::CStr::from_ptr(json).to_string_lossy();
+    match core::settings::Settings::from_json(&text) {
+        Ok(s) => {
+            (*h).settings = s;
+            1
+        }
+        Err(_) => 0,
+    }
+}
+
 fn into_cstring(s: String) -> *mut c_char {
     CString::new(s).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
 }
@@ -262,6 +283,7 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 Err(e) => format!("error: generate: {e}"),
             }
         }
+        "settings_json" => (*h).settings.to_json().unwrap_or_else(|e| format!("error: {e}")),
         "setup_status" => setup_status_json(&(*h).settings),
         "setup_complete" => setup_complete(&mut (*h).settings, &args),
         "wall_apply" => wall_apply(&args),
@@ -348,6 +370,33 @@ mod tests {
         let s2 = unsafe { std::ffi::CStr::from_ptr(out2) }.to_str().unwrap().to_string();
         assert!(s2.contains("\"needs_setup\":false") && s2.contains("\"cols\":18") && s2.contains("\"rows\":2"), "complete: {s2}");
         unsafe { lw_free_string(out2) };
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn settings_json_roundtrip_via_abi() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        // Apply a saved settings doc with a layout -> first-run clears.
+        let saved = CString::new(
+            r#"{"settings_schema":1,"mode":"simple","layout":{"preset_id":null,"cabinet_model_id":"manual","cols":9,"rows":1,"screen_width":1152,"screen_height":256,"source":"manual"},"zones":[],"wide_source":"blank","border_style":0,"presets":[],"atem_address":"192.168.1.37","stream_preset_id":null,"stream_url":null,"stream_credential_ref":null,"fps_standard":60,"update_check":false}"#,
+        )
+        .unwrap();
+        assert_eq!(unsafe { lw_apply_settings_json(h, saved.as_ptr()) }, 1);
+        let act = CString::new("setup_status").unwrap();
+        let empty = CString::new("{}").unwrap();
+        let out = unsafe { lw_on_action(h, act.as_ptr(), empty.as_ptr()) };
+        let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+        assert!(s.contains("\"needs_setup\":false") && s.contains("\"cols\":9"), "status: {s}");
+        unsafe { lw_free_string(out) };
+        // settings_json action returns a re-loadable document, no secrets.
+        let act2 = CString::new("settings_json").unwrap();
+        let out2 = unsafe { lw_on_action(h, act2.as_ptr(), empty.as_ptr()) };
+        let s2 = unsafe { std::ffi::CStr::from_ptr(out2) }.to_str().unwrap().to_string();
+        assert!(s2.contains("\"screen_width\"") && s2.contains("1152") && !s2.to_lowercase().contains("key"));
+        unsafe { lw_free_string(out2) };
+        // Invalid JSON leaves state untouched.
+        let bad = CString::new("not json").unwrap();
+        assert_eq!(unsafe { lw_apply_settings_json(h, bad.as_ptr()) }, 0);
         unsafe { lw_destroy(h) };
     }
 

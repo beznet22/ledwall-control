@@ -94,11 +94,26 @@ void on_build_clicked()
 	const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
 	char *result = lw_on_action(handle, "wall_apply", json.constData());
 	if (result) {
+		const QString text = QString::fromUtf8(result);
 		if (status_label) {
-			status_label->setText(QString::fromUtf8(result));
+			status_label->setText(text);
 		}
 		blog(LOG_INFO, "[ledwall-control] wall_apply: %s", result);
 		lw_free_string(result);
+		if (!text.startsWith("error")) {
+			// Record the applied size as the layout choice (clears the
+			// first-run prompt) and persist settings.
+			QJsonObject done;
+			done["width"] = w;
+			done["height"] = h;
+			const QByteArray done_json = QJsonDocument(done).toJson(QJsonDocument::Compact);
+			char *done_result = lw_on_action(handle, "setup_complete", done_json.constData());
+			if (done_result) {
+				lw_free_string(done_result);
+			}
+			ledwall_save_settings();
+			refresh_setup_status();
+		}
 	}
 }
 } // namespace

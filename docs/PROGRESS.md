@@ -4,6 +4,19 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Settings persistence via module config path ✅ (compile-verified)
+- **Rust:** `lw_apply_settings_json` export (forward-migrating `Settings::from_json`; invalid input
+  leaves state untouched, returns 0) + `settings_json` action. ABI roundtrip test incl. no-secrets
+  assertion. Plugin tests 8; **workspace 56 passed**.
+- **Shim:** loads `<module-config>/settings.json` (`obs_module_config_path`) at post-load; after a
+  successful `wall_apply` it records the layout (`setup_complete`), saves settings, and refreshes the
+  Setup tab — so first-run clears permanently after the first apply.
+- **Load test still deferred:** user's OBS instance remains running on this laptop; DLL compiles
+  clean. Next OBS-closed window re-verifies load + this persistence path (settings file should
+  appear under the plugin config dir after first apply).
+- **Next:** hotkeys for generated collections (F1-F9 recipes, border Ctrl+1-6 per canonical spec);
+  ATEM oracle when reachable; v0.1 exit-gate rehearsal.
+
 ## 2026-12-31 — Release zip assembly (`scripts/package.ps1`) ✅
 - **Script:** builds shim+installer (Release), stages payload via CMake install, lays out
   `ledwall-installer.exe` + `ledwall-control/{dll,helper.exe,data/locale/}` + `SHA256SUMS.txt`,

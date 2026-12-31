@@ -27,6 +27,8 @@ void *lw_create(const LwCallbacks *callbacks);
 void lw_destroy(void *handle);
 char *lw_on_action(void *handle, const char *action, const char *args_json);
 void lw_free_string(char *p);
+// Returns 1 when the JSON was accepted as settings, 0 otherwise.
+int lw_apply_settings_json(void *handle, const char *json);
 
 #ifdef __cplusplus
 }
@@ -47,4 +49,8 @@ void *ledwall_core_handle();
 // Query core setup state; updates the Setup tab label and selects the
 // Setup tab on first run. Call after lw_create in post_load.
 void refresh_setup_status();
+
+// Persist core settings to <module config>/settings.json (no secrets —
+// core schema carries credential references only).
+void ledwall_save_settings();
 #endif
