@@ -10,8 +10,11 @@
 //! Types below mirror the upstream state model's surface (video mode,
 //! inputs, transition, keyers, media pool, streaming).
 
+pub mod commands;
 pub mod frame;
 pub mod session;
+
+pub use commands::{InputProperties, PreviewInputCommand, ProgramInputCommand, TallyBySource, VideoModeCommand};
 
 pub use session::{DatagramTransport, Event as AtemEvent, Session as AtemSession, SessionState};
 
@@ -63,6 +66,30 @@ impl VideoMode {
     pub fn is_60p(self) -> bool {
         self.fps() == Some(60.0)
     }
+
+    /// Wire value (upstream `VideoMode` enum): 1080p60=27, 1080p5994=13,
+    /// 1080p50=12, 1080p30=26, 1080p25=10; Other carries its raw value.
+    pub fn wire(self) -> u8 {
+        match self {
+            VideoMode::P1080p60 => 27,
+            VideoMode::P1080p5994 => 13,
+            VideoMode::P1080p50 => 12,
+            VideoMode::P1080p30 => 26,
+            VideoMode::P1080p25 => 10,
+            VideoMode::Other(v) => v,
+        }
+    }
+
+    pub fn from_wire(v: u8) -> Self {
+        match v {
+            27 => VideoMode::P1080p60,
+            13 => VideoMode::P1080p5994,
+            12 => VideoMode::P1080p50,
+            26 => VideoMode::P1080p30,
+            10 => VideoMode::P1080p25,
+            other => VideoMode::Other(other),
+        }
+    }
 }
 
 /// Streaming encoder state as reported by the switcher (§10.5).
@@ -110,8 +137,8 @@ impl Default for DskState {
 pub struct SwitcherState {
     pub video_mode: Option<VideoMode>,
     pub inputs: Vec<InputInfo>,
-    pub preview_input: Option<u8>,
-    pub program_input: Option<u8>,
+    pub preview_input: Option<u16>,
+    pub program_input: Option<u16>,
     pub in_transition: bool,
     pub transition_rate: u16,
     pub dsk: [DskState; 2],
@@ -136,10 +163,10 @@ impl SwitcherState {
             }
         }
         if preview {
-            self.preview_input = Some(input);
+            self.preview_input = Some(input as u16);
         }
         if program {
-            self.program_input = Some(input);
+            self.program_input = Some(input as u16);
         }
     }
 

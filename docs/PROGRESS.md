@@ -18,6 +18,15 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM command subset ported (VidM, buses, TlSr, InPr) ✅
+- **`atem-protocol::commands`:** `CVdM`/`VidM` (wire values 27=1080p60 etc. added to `VideoMode`),
+  `CPvI`/`PrvI` + `CPgI`/`PrgI` bus commands, `TlSr` tally-by-source, `InPr` deserialize +
+  `CInL` serialize — byte layouts per upstream definitions. State application wired
+  (`apply_to_state`); bus fields widened to `u16` (protocol source ids are 16-bit).
+- **Tests:** 4 new command tests; ATEM crate 20 passed; **workspace 92 passed**.
+- Oracle confirmation against the real Mini Pro still owed (non-service window); layouts are
+  upstream-exact until then.
+
 ## 2026-12-31 — ATEM session state machine ✅ (fake-datagram tested)
 - **`atem-protocol::session`:** hello handshake (SynSent→Established on NewSessionId, session id
   adopted, ack sent), send gating on Established, 15-bit packet-id allocation with wrap, ack-window
