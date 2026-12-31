@@ -156,11 +156,11 @@ One Rust workspace; OBS plugin + shim built per OS against OBS 33's Qt 6 for tha
 
 | Concern | Windows | Linux | macOS |
 |---|---|---|---|
-| EDID helper | `requireAdministrator` one-shot exe; `reg.exe` import; `pnputil` driver restart | One-shot helper via `pkexec`; persistent override via `drm.edid_override` kernel cmdline / initramfs — **reboot-class change**, documented as such; may be guidance-only on some distros | No supported EDID override (IOKit override plist blocked by SIP on modern systems) — panel becomes guided instructions + verification of offered modes; Phase 0 confirms feasibility per macOS version |
+| EDID helper | `requireAdministrator` one-shot exe; `reg.exe` import; `pnputil` driver restart | One-shot helper via `pkexec`; runtime debugfs `edid_override` (blocked under Secure Boot lockdown) or persistent `drm.edid_firmware=<connector>:edid/<file>` + initramfs — **reboot-class change**, documented as such | Apple Silicon macOS 13+: private `IOAVServiceSetVirtualEDIDMode` instant virtual EDID, **non-persistent** (reapplied on reconnect), feature-detected fail-soft; Intel guided/verify only (full detail in ARCHITECTURE.md §9.2) |
 | Credential store | DPAPI Credential Manager | Secret Service (libsecret) via `keyring` crate | Keychain via `keyring` crate |
 | NovaStar serial/USB | COM ports | `/dev/ttyUSB*`, installer notes on udev rules | `/dev/cu.*` USB-serial |
 | Display enumeration | Registry EDID + EnumDisplayModes | DRM/KMS modes (`/sys/class/drm`, modelines) | CGDisplay modes |
-| Plugin install dir | OBS user plugin dir (Phase 0 confirms vs system dir) | `~/.config/obs-studio/plugins` (per OBS build) | `~/Library/Application Support/obs-studio/plugins` |
+| Plugin install dir | **OBS 33 new layout:** `C:\ProgramData\obs-studio\plugins\<name>\<name>.dll` + `data\` (admin; legacy Program Files path loads in 33 marked Legacy, dropped in 34.0 — never target; `%APPDATA%\obs-studio\plugins` not searched) | `~/.local/share/obs-studio/plugins` | `~/Library/Application Support/obs-studio/plugins` |
 | Signing friction | Unsigned → SmartScreen walkthrough + SHA-256 | Unsigned binaries generally accepted; checksums published | Unsigned → Gatekeeper; interim ad-hoc sign + `xattr` instructions; evaluate notarization cost in Phase 0 (decision D18 assumed Windows-centric friction) |
 
 The EDID panel must present honestly per platform (Apply / Guided / Verify-only) rather than pretend parity. Windows remains the reference platform (all prior verification was Windows).

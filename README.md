@@ -9,7 +9,8 @@ lower-thirds, graphics, generic RTMP(S) streaming management) — 60p
 locked end-to-end.
 
 Status: **planning complete, implementation not started.**
-See [the plan](docs/led-wall-control-obs-plugin-plan.md) — feature
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the low-level specification, and
+[the plan](docs/led-wall-control-obs-plugin-plan.md) — feature
 inventory, user journeys, architecture, Rust port workstreams
 (ATEM tem-connection core port, clean-room NovaStar reimplementation
 with golden-byte parity), testing/oracle strategy, distribution and

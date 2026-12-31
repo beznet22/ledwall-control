@@ -1,0 +1,505 @@
+# LED Wall Control — Architecture Specification
+
+**Product:** Cross-platform (Windows / Linux / macOS) OBS Studio 33 plugin in Rust
+(with a thin C++ Qt shim) providing one tabbed dock GUI for LED-wall management,
+CRU-equivalent EDID configuration, NovaStar processor screen configuration, and a
+full ATEM console (switching, DSK lower-thirds, graphics, generic RTMP(S)
+streaming management).
+
+**Display name:** LED Wall Control · **Repo:** `beznet22/led-wall-control` (separate from the
+protocol-catalog repo `beznet22/led-l2-protocols`, which remains the source of truth for
+existing behaviour — see Appendix A) · **Status:** planning complete, implementation not started.
+
+This document is the low-level implementation specification derived from
+`docs/led-wall-control-obs-plugin-plan.md` (same repo). Where behaviour is unspecified here,
+Appendix A files are the specification.
+
+---
+
+## 1. Goals, non-goals, principles
+
+### 1.1 Goals
+1. One plugin replaces: the TS setup app (`setup/` in led-l2-protocols), the EDID
+   PowerShell helpers + CRU, NovaLCT preview/copy steps for stored-layout handling,
+   and daily OBS manual toggles for zones/border/projector.
+2. Profile is **plugin-owned and generated** from (a) the NovaStar processor's stored
+   cabinet layout (read over the control link) or (b) a catalogue preset the user picks.
+3. Full ATEM stream management in-GUI: PVW/PGM, transitions, DSK, backgrounds, graphics
+   routing, generic RTMP(S) streaming/recording with live stats.
+4. 60p locked end-to-end with a visible Sync Check; latency measured per route, not assumed.
+5. Windows/Linux/macOS from one codebase; Windows is the reference platform (all prior
+   verification was Windows).
+
+### 1.2 Non-goals (v1)
+- NovaStar high-throughput Ethernet frame streaming (control link only; status/plan/apply/restore).
+- Packet-capture tooling (blocked Gigabit track in led-l2-protocols; independent).
+- YouTube Live API, simulcast/multi-destination, ATEM macros (GUI-only in ATEM software).
+- OBS versions other than 33; Qt other than OBS 33's bundled Qt 6.
+
+### 1.3 Principles
+- **Rust owns all logic.** C++ exists only to create Qt widgets and call obs-frontend-api.
+- **Parity before novelty:** EDID bytes, NovaStar frames, ATEM serialization are proven
+  byte/state-identical against fixtures frozen from the existing implementations (App. A).
+- **Assignments are data, builds are idempotent:** zones/graphics/presets are settings;
+  applying them only flips scene-item visibility or regenerates profile artifacts wholesale.
+- **Secrets never touch disk in plaintext or logs:** OS credential store only (§12).
+- **Never disturb a live service:** hardware tests only in scheduled non-service windows (§16).
+
+---
+
+## 2. System context
+
+```
+                         ┌────────────────── OBS Studio 33 (per OS) ──────────────────┐
+                         │                                                            │
+  Cameras / other laptop │  ┌──────────────────────────────────────────────────────┐  │
+        │                │  │ LED Wall Control plugin (this product)               │  │
+        ▼                │  │  Rust core ── C++ Qt shim (docks, .ui layouts)       │  │
+   ATEM Mini Pro ────────┼─►│  Live Camera source in generated scenes/zones        │  │
+   (program feed)        │  │        │                                             │  │
+        ▲                │  │        ▼  projector (Small Wall Test scene)          │  │
+        │ OBS graphics   │  └────────┼─────────────────────────────────────────────┘  │
+        │ (input feed)   └───────────┼──────────────────────────────────────────────┘
+        │                            │ HDMI  screen-res @60p
+   Stream/record (RTMP)             ▼
+   encoder ◄── plugin             NovaStar CMS130 processor ──► AOWE F500 cabinets
+   controls it                       ▲ control link (USB/serial): read stored screen
+                                     │ config, plan/apply/restore layouts
+   Elevated EDID helper (one-shot) ──► OS display stack (registry/KMS/—)
+```
+
+Video topology (live service): `cameras → ATEM program → {USB-C webcam | HDMI→capture} → OBS Live Camera → zones → projector → NovaStar → cabinets`.
+Stream topology: `ATEM program → ATEM encoder → RTMP(S)` (plugin-controlled), with OBS graphics routed into an ATEM input.
+
+---
+
+## 3. Workspace layout (plugin repo)
+
+```
+led-wall-control/
+  Cargo.toml                 # workspace
+  ARCHITECTURE.md            # this file
+  README.md
+  docs/led-wall-control-obs-plugin-plan.md
+  crates/
+    protokit/                # shared: logging/redaction, error types (internal)
+    atem-protocol/           # §10  ATEM daemon protocol (port of sofie-atem-connection core)
+    novastar-protocol/       # §11  NovaStar control-link (clean-room, golden parity)
+    edid-core/               # §9.1 EDID block generator (byte-parity with edid_override.ts)
+    ledwall-core/            # §6   plugin logic: settings, catalogue, builder, sync, stream mgr
+    ledwall-plugin/          # cdylib: libobs module glue (Rust side of §5)
+    ledwall-helper/          # §9.2 one-shot elevated EDID helper (per-OS backends)
+    ledwall-installer/       # §15  standalone cross-platform installer
+    ledwall-testkit/         # dev-only: fake ATEM daemon, fake serial, fixture loaders
+  shim/                      # §5   C++ Qt shim (CMake, OBS plugin template toolchain)
+    CMakeLists.txt
+    src/plugin_main.cpp  dock_windows.cpp  ui/*.ui
+  fixtures/                  # scrubbed golden vectors (App. A captures; no secrets)
+    atem/  novastar/  edid/
+  xtask/                     # cargo xtask: build OBS deps discovery, packaging, checksums
+```
+
+Dependency rule: `ledwall-plugin` → `ledwall-core` → protocol crates; shim links the Rust
+staticlib; helper/installer depend only on `edid-core`/shared crates as needed. Protocol
+crates must never depend on libobs or Qt (headless-testable).
+
+---
+
+## 4. Threading & OBS affinity model
+
+- **OBS UI/main thread:** all libobs scene/source manipulation, hotkey registration effects,
+  dock widget creation (shim), projector control. Rust core never touches OBS objects from
+  worker threads; commands are marshalled to the UI thread (frontend event callback queue /
+  `obs_queue_task` equivalent — exact mechanism confirmed in Phase 0 spike).
+- **Worker threads (Rust std threads + `mpsc`, no async runtime in plugin core):**
+  one per ATEM connection, one per NovaStar control link, one stats/update poller.
+  Workers emit immutable state snapshots (coalesced, latest-wins) to the core; core pushes
+  diffs to the shim → widgets.
+- **Helper/installer:** separate processes (§9.2, §15); plugin spawns and awaits, parsing JSON stdout.
+
+---
+
+## 5. OBS plugin integration & C++ shim ABI
+
+### 5.1 Module lifecycle
+- Rust cdylib exports the libobs module symbols via the bindings crate; `obs_module_load`
+  registers: frontend event callback, dock (via shim), frontend hotkeys (§8), settings load.
+- `obs_module_unload` stops workers, closes links, removes hotkeys. No work may outlive unload.
+
+### 5.2 Shim responsibilities (C++ only)
+- Built with OBS's plugin-template toolchain per OS (MSVC/Win, clang/mac, gcc/Linux) against
+  OBS 33's bundled Qt. Fact-checked: **OBS 33.0 removed Qt 6.4–6.9 support — Qt ≥ 6.10 is
+  required** (33.0 release notes); pin buildspec deps to the OBS 33.0.3 obs-deps Qt6 prebuilt
+  and record its exact version. Shim checks runtime `qVersion()` ≥ 6.10 and equality with the
+  build-time minor at load; mismatch = log + refuse dock creation, never crash.
+- Creates dock widgets from Qt Designer `.ui` files (`QUiLoader`), registers each with
+  `obs_frontend_add_dock_by_id`-equivalent frontend API, forwards Qt signals to Rust.
+- No business logic, no networking, no file I/O beyond `.ui` loading in C++.
+
+### 5.3 C ABI between shim and Rust (normative surface)
+Rust exports a staticlib; the shim `extern "C"`-links it. Callback struct (function pointers
+set by Rust at init, all called on UI thread):
+
+```c
+typedef struct lw_callbacks {
+  void (*on_ready)(void *ud);
+  void (*on_action)(void *ud, const char *action_id, const char *payload_json);
+  void (*on_text_changed)(void *ud, const char *field_id, const char *utf8);
+  void (*on_selection_changed)(void *ud, const char *field_id, int index);
+  void (*on_tab_changed)(void *ud, const char *tab_id);
+  void *ud;
+} lw_callbacks;
+
+lw_handle   lw_create(const lw_callbacks *cb);          // core init (UI thread)
+void        lw_destroy(lw_handle);                       // stop workers, free state
+void        lw_set_ui_state(lw_handle, const char *ui_state_json); // core → widgets diff
+const char *lw_shim_version(void);                       // ABI version string, must match
+```
+
+Rules: strings are UTF-8, borrowed only for call duration; JSON payloads are the *only*
+structured channel shim↔core; widget object names in `.ui` files are the `field_id`/`action_id`
+contract. State pushed core→shim is a coalesced diff; shim never queries core synchronously
+from a signal handler beyond enqueueing the action.
+
+### 5.4 Profile & settings ownership
+- Plugin settings live in the plugin's own config dir (libobs module config path), JSON,
+  schema-versioned (`settings_schema: 1`), **excluding secrets** (§12).
+- Generated OBS artifacts (profile dir, collection JSON) are written by the builder (§8.2)
+  into the active OBS profile area; rebuilds are whole-file and idempotent (deterministic
+  ordering, stable names). The plugin never edits the user's non-plugin profiles/collections.
+
+---
+
+## 6. `ledwall-core` — plugin logic modules
+
+| Module | Responsibility |
+|---|---|
+| `settings` | Load/save/migrate plugin settings (§7); Simple/Advanced mode flag |
+| `catalogue` | Cabinet models + layout presets (§7.2); processor-read merge/override rules |
+| `discovery` | NovaStar screen-config read (via `novastar-protocol`), display enumeration per OS, capture-device enumeration (via OBS sources at builder time; OS-level list for wizard) |
+| `builder` | Profile + collection generation from layout (§8.2); zone partitioning; hotkey map; border overlay generation |
+| `zones` | Assignment model + presets (§8.1); apply = visibility flips only |
+| `sync` | Sync Check: collect negotiated formats (OBS capture readback, ATEM format, display mode, processor input), produce per-component chips (§10.4/§13) |
+| `atem` | Session/state ownership over `atem-protocol`; PVW/PGM/transition/DSK/media/background intents |
+| `streaming` | Stream/record state machine, presets (no keys), stats polling, cache-warning policy (§10.5) |
+| `novastar` | Panel state over `novastar-protocol`: stored vs selected diff (Plan), Apply (backup-first), Restore list |
+| `edid` | Timing calculation from layout resolution; helper invocation + result parsing (§9) |
+| `secrets` | Credential-store abstraction (§12) |
+| `update` | GitHub latest-release check, SHA-256 verify, download, OBS-restart prompt (§15) |
+| `diag` | Redacted logging sink (§13) |
+
+---
+
+## 7. Data models
+
+### 7.1 Plugin settings (JSON, schema v1 — illustrative fields)
+```jsonc
+{
+  "settings_schema": 1,
+  "mode": "simple" | "advanced",
+  "layout": { "preset_id": "aowe128-18x2", "cabinet_model_id": "aowe-f500-128x256",
+              "cols": 18, "rows": 2, "screen_width": 2304, "screen_height": 512,
+              "source": "processor" | "catalogue" | "manual" },
+  "sources": {
+    "live_camera": { "kind": "atem-usb-c" | "capture-card" | "other-laptop", "device": "USB3.0 HD Video Capture", "format": "1920x1080@60" },
+    "scripture_url": "http://… (non-secret part; key lives in credential store)",
+    "media": ["backdrop", "branding"]
+  },
+  "zones": [ { "id": "left", "source": "live_camera" }, … ],
+  "wide_source": "scripture",
+  "border_style": 3,
+  "presets": [ { "id": "sermon", "zones": {"left":"live_camera",…}, "wide": "scripture", "border": 3, "hotkey": "F5" } ],
+  "atem": { "address": "192.168.1.37", "graphics_input": 2 },
+  "stream": { "preset_id": "youtube-medium", "url": "rtmps://…/live", "credential_ref": "ledwall.stream.youtube.key" },
+  "fps_standard": 60,
+  "update_check": false
+}
+```
+
+### 7.2 Catalogue
+```jsonc
+{ "cabinet_models": [ { "id":"aowe-f500-128x256", "name":"AOWE F500 class (128x256)",
+    "width_px":128, "height_px":256, "verified":true, "source":"led-l2-protocols setup custom-grid formula" },
+  { "id":"market-128x128", "name":"Market 128x128 (unverified)", "width_px":128, "height_px":128,
+    "verified":false, "source":"common market size — confirm against cabinet/NovaLCT" } ],
+  "presets": [ { "id":"aowe128-18x2", "cabinet_model_id":"aowe-f500-128x256", "cols":18, "rows":2, "favourite":true } ] }
+```
+Rules: screen size is always *computed* (`cols×width_px` × `rows×height_px`) and shown for
+confirmation; unverified models carry the flag into every wizard/builder surface; a
+processor-reported arrangement+size overrides catalogue values and is offered as a new
+/editable entry (manual entry in the editor is the source of truth — D6).
+
+### 7.3 Zone partitioning (builder algorithm)
+- Zones tile the screen width in ~768 px columns: `zone_count = max(1, round(width/768))`,
+  edges snapped so zones are equal where divisible (2304→3×768 exactly; other widths get
+  the nearest equal split, remainder to the last zone — recorded in settings for diffing).
+- Each zone sub-scene contains **every registered source** as an item (hidden except the
+  assigned one); Wide scene contains every source scaled to full canvas; Full = Wide at 1:1
+  centre crop behaviour matching the existing ALT scenes.
+- Border overlay scene (nested, locked) + media items (`restart_when_active=true`) generated
+  exactly as the canonical fixed manifest does (App. A §12.1).
+
+---
+
+## 8. Zone assignment, presets, hotkeys
+
+### 8.1 Assignment model
+- `SourceKind`: `LiveCamera | Scripture | Graphics(id) | Branding | Backdrop | AtemProgram | Media(id) | Blank`.
+  Any zone and the Wide scene holds exactly one assignment; duplicates across zones allowed.
+- Apply = `obs_sceneitem_set_visible` flips only (stable item identity; never add/remove at runtime).
+- Persistence: assignments+presets in plugin settings *and* baked into the generated collection
+  (visibility state), so OBS without the plugin still shows the last applied state.
+
+### 8.2 Builder outputs
+Profile `basic.ini` (canvas/output = screen res @60 fps, seeded defaults mirroring the TS app's
+seeding rules), collection JSON (scenes/zones/border/hotkeys), projector scene. Deterministic
+generation; rebuild diffs are shown before overwrite when a profile already exists.
+Projector control uses the frontend API's `obs_frontend_open_projector(type, name, monitor,
+geometry)` (verified in the OBS 33 frontend API docs; type `Scene`/`Source`, monitor index or
+-1 windowed) with the monitor resolved by bounds/name at call time (display renumbering after
+driver restarts — see `OBS_VERIFICATION.md` gotchas).
+
+### 8.3 Hotkeys
+Registered as OBS frontend hotkeys (persisted by OBS in the profile): zone-preset recall,
+scene select, border styles — seeded with today's map (F1–F9 recipes, F10–F12 scenes,
+Ctrl+1–6 border) and rebindable in Advanced settings. Synthetic-key caveat from verification
+notes (OBS must be focused) is documented in the GUI help text.
+
+---
+
+## 9. EDID subsystem
+
+### 9.1 `edid-core` generator ( normative port)
+Port `obs/tools/edid_override.ts` function-for-function; parity gate: identical output blocks
+for (1152×256@60), (2304×512@60), the pair, and custom grids. Algorithm (from the TS source):
+porches unpacked from preferred descriptor 0 (`vBack` derived from its vBlank, polarities
+forced +/+), pixel clock `ceil(milliHz·Htot·Vtot/10⁷)` in 10 kHz units, first timing placed in
+first non-timing/non-name descriptor slot, dummy `0x11→0x10` normalisation, extension count
+incremented, original extensions verbatim, new CTA block `02 03 04 00` carrying all timings as
+18-byte descriptors from offset 4, per-block checksums. Timings input = calculated screen
+resolution(s) from the layout (D5/D6), always including the full-screen native timing.
+
+### 9.2 Helper CLI (one-shot, elevated)
+`ledwall-helper <apply|reset|status> [--timings w:h:Hz,…] [--json]`; exit 0 ok, 2 validation,
+3 not-found (monitor/processor display), 4 elevated-operation failure; stdout = single JSON line.
+Fixed surface (D7): monitor matcher hard-coded per platform backend; timings re-validated in
+helper (width/height 64–16384, Hz 24–240, ≤4 timings, total EDID ≤ 4 blocks + CTA headroom);
+temp files helper-created (random names in `%TEMP%`/OS temp); no path/registry arguments accepted.
+
+| Backend | Apply | Reset | Driver/display effect |
+|---|---|---|---|
+| Windows | Read EDID via registry (`Enum\DISPLAY\*<match>\Device Parameters`), import generated `EDID_OVERRIDE` via `reg.exe`, delete prior override first | Delete `EDID_OVERRIDE` value | Display-adapter restart (`pnputil /restart-device` first Display-class device; restart64 if bundled later) — screen flickers; UI warns |
+| Linux | Runtime: write generated EDID to debugfs `edid_override` for the connector + trigger hotplug (fails under Secure Boot lockdown — reported, not fatal). Persistent: install file to `/usr/lib/firmware/edid/`, embed in initramfs, set `drm.edid_firmware=<connector>:edid/<file>` via detected distro tool (grubby/GRUB/systemd-boot); `pkexec` elevation | Runtime: debugfs reset (`echo -n reset > …/edid_override`). Persistent: remove cmdline entry + firmware file | Runtime takes effect on re-detect/hotplug; persistent route is reboot-class — UI states which path was used, never silent |
+| macOS | Apple Silicon macOS 13+: runtime virtual EDID via private `IOAVServiceSetVirtualEDIDMode` (feature-detected at runtime; fail-soft if absent/broken), reapplied on display reconnect by the plugin. Intel: guided/verify-only (display-override plists unreliable on Sequoia+) | Clear virtual EDID / guided removal | Non-persistent by design on Apple Silicon (dropped on unplug/sleep/reboot); UI states this |
+
+Status subcommand returns currently-offered modes for the target display (Sync Check input).
+
+---
+
+## 10. ATEM subsystem (`atem-protocol` + console/streaming)
+
+### 10.1 Port scope (from `sofie-atem-connection`, MIT — App. A §12.5)
+Transport framing/parser, command serializer/deserializer, `SwitcherState` model subset:
+video format, inputs (tally PVW/PGM), transition (cut/auto + rate), keyers/DSK 1–2,
+media pool (frame-store upload incl. chunking, still selection), streaming module
+(start/stop, preset/bitrate, stats: bitrate, cacheUsed, uptime, resolution/fps).
+Excluded: macros (GUI-only upstream too), DVE internals beyond what Mini Pro exposes.
+Verified against the upstream tree (`src/commands/`): `Streaming/` (StreamingService/Stats/
+Status/Duration/AudioBitrates commands), `DataTransfer/` (UploadRequest/Continue/Data/
+FileDescription/Ack/Complete/Error + lock obtained/state — the media-upload chunk protocol),
+`Media/` (MediaPool set/clear/capture stills), `DownstreamKey/` (full DSK command set), and
+`MixEffects/Transition/` (Mix/Dip/DVE/Wipe/Stinger/Auto) all exist — the port scope above is
+covered by upstream command families, ported module-for-module.
+
+### 10.2 Session behaviour
+TCP daemon connection (default port per upstream), reconnect with backoff, state resync on
+connect, command queue with ack/timeout; all mutations are intents from `ledwall-core::atem`,
+never direct socket writes from GUI code. Connection params (address) in settings; connection
+chip in readiness header.
+
+### 10.3 Console mapping (GUI → protocol intents)
+PVW/PGM buttons → preview/program source commands; Cut/Auto+rate → transition commands;
+DSK enable/source/fade → keyer commands with source restricted to the configured graphics
+input (D10: graphics are OBS sources fed to ATEM — the panel selects/toggles the *OBS*
+graphics source and the ATEM input it arrives on; background picker writes media-pool stills).
+
+### 10.4 Sync inputs from ATEM
+Video standard (format/fps) read back into Sync Check; mismatch vs 60p lock = red chip naming ATEM.
+
+### 10.5 Streaming manager (core only, D11)
+- Destination: preset catalogue (YouTube Medium/High etc. bitrate pairs) or custom RTMP(S) URL
+  (validated scheme/host/path). Key: credential-store ref (§12), applied to switcher on
+  destination change, never logged, never in settings/fixtures.
+- State machine: `idle → starting → streaming → stopping → idle`, `error` with reason; record
+  start/stop independent. Stats poll ≥1 Hz while streaming.
+- Cache policy (learned live): warn at cacheUsed ≥70% ("suggest one preset lower"), critical
+  ≥85% — the 3%→54%-in-60 s Starlink climb is the reference incident in `OBS_VERIFICATION.md`.
+
+---
+
+## 11. NovaStar subsystem (`novastar-protocol`)
+
+### 11.1 Scope (D9)
+Serial/USB control link only: read stored screen config (arrangement, cabinet size,
+resolution), layout status vs selected, plan (diff), apply (backup-first), restore from
+backup list. Clean-room reimplementation with golden-byte parity against vectors frozen
+from the TS `@novastar/*` paths (App. A §12.4). Ethernet/native streaming deferred.
+
+### 11.2 Behavioural spec (derived from TS artefacts)
+- `test_topology.ts` status/plan/apply/restore semantics, incl. active-only safety and
+  the `.oscfg`/`.scr`/`rcfgx` backup format under `devices/aowe/f500/backups/` (36 per-cabinet
+  `.rcfgx` files; restore parses/verifies before touching the processor).
+- Screen-config read feeds discovery (§6): arrangement + cabinet pixel size → calculated
+  resolution → catalogue override (D5/D6). Failure/unreachable ⇒ manual fallback path, never blocking.
+- Apply flow: backup current → plan diff shown → confirm → apply → readback verify → restore
+  offered on any mismatch. All live operations supervised-only, never during services (§16).
+
+### 11.3 Transports (crate-internal)
+Serial (per-device defaults captured from TS `serial` package in Phase 0 — baud/framing
+recorded into fixtures, not assumed) and USB (from `@novastar/usb`). Platform device
+enumeration: COM / `/dev/ttyUSB*` (+udev note) / `/dev/cu.*`. Upstream monorepo packages
+verified present at `sarakusha/novastar`: `codec`, `native`, `net`, `screen`, `serial`,
+`taurus`, `usb` — v1 ports `screen` + `serial` + `usb` (+ the `codec` encoding parts they
+need); `net` (Ethernet) and `taurus` are out of v1 scope.
+
+---
+
+## 12. Security model
+
+- **Credential store abstraction** (`secrets` trait): Windows DPAPI Credential Manager,
+  macOS Keychain, Linux Secret Service. Keys: stream keys per streaming preset (+ Scripture
+  URL secret component). Stored values referenced by name only in settings (`credential_ref`).
+- **Redaction:** single logging macro wraps `obs_log` + optional file sink; redactor strips
+  RTMP URLs' key segments, credential values, tokens. Fixture scrubber is a required CI step
+  for any captured session (grep gate for key patterns before commit).
+- **Helper:** §9.2 fixed surface; UAC/admin prompt is the consent boundary; helper is not a
+  service and holds no listening socket.
+- **Updates:** HTTPS GitHub latest only; SHA-256 of downloaded zip verified against the
+  release-published digest before any swap prompt (§15); no silent installs.
+- **IPC:** shim↔core is in-process (no socket). ATEM/NovaStar links are LAN/USB to trusted
+  local devices; addresses come from settings, never from network discovery responses.
+
+---
+
+## 13. Diagnostics & logging
+- `obs_log` levels: error/warn/info/debug; Advanced mode exposes a log view (redacted).
+- Sync/diagnostic readouts: capture-declared vs negotiated format, dropped frames per source
+  (OBS stats), ATEM stats, helper last-result JSON. No telemetry/phone-home anywhere.
+
+---
+
+## 14. Latency engineering (60p lock implementation)
+
+Sync Check data sources, collected at 1 Hz while the dock is visible:
+OBS profile fps (settings), Live Camera source negotiated format (source properties readback),
+ATEM video standard (protocol state), Windows/Linux/macOS active display mode for the
+projector screen, processor input format (NovaStar read where available).
+Mismatch matrix: any component ≠ 60p progressive ⇒ its chip red with expected-vs-actual text.
+Phase 0 blink measurement (slo-mo phone against wall, toggle a test source) over
+route (a) USB-C webcam vs route (b) HDMI→capture decides the wizard's recommended
+Live Camera wiring and the capture-format default (YUY2 uncompressed preferred at 1080p60
+where the dongle allows).
+Fact-checked hardware notes: ATEM Mini Pro's official specs list **Video Input Re-Sync and
+Frame Rate/Format Converters on all 4 HDMI inputs** (mixed-rate inputs are converted in
+hardware — still buffered per input, hence the 60p lock). Its USB-C webcam output is
+**MJPEG-compressed program** (compressed and delayed vs the uncompressed HDMI program out;
+current manual supports 1080p60 — the negotiated format is nevertheless verified live by
+Sync Check, never assumed). DVE PiP exists on Mini Pro; guidance remains: straight program
+path for the wall feed unless PiP is intended.
+
+---
+
+## 15. Packaging, installer, updates
+
+- **Artifacts per OS:** plugin binary (`.dll`/`.so`/`.dylib`) + shim .ui data + helper binary,
+  zipped per release with published SHA-256. Unsigned (D18): SmartScreen/Gatekeeper walkthrough
+  in installer; macOS interim ad-hoc sign + quarantine instructions (notarization revisited only if friction demands).
+- **Installer (`ledwall-installer`, Rust):** OBS-closed guard (process check, block with instructions),
+  copy payload using the **OBS 33 new layout** (fact-checked against OBS 33.0.3 behaviour):
+  Windows installed `C:\ProgramData\obs-studio\plugins\<name>\<name>.dll` + `data\` beside it
+  (admin; DLL filename must equal folder name; legacy `Program Files\obs-plugins\64bit` loads in
+  33 marked Legacy but is dropped in 34.0 — never target it; `%APPDATA%\obs-studio\plugins` is not
+  searched on Windows), portable OBS `<obs>\plugins\` same layout; Linux `~/.local/share/obs-studio/plugins`;
+  macOS `~/Library/Application Support/obs-studio/plugins`. Linux udev-rules note file,
+  first-run hint that OBS will open on the Setup tab. Console UI in
+  the same plain-language style as the v1.2.0 setup app.
+- **Updates:** in-plugin check (Advanced-gated, off by default) → GitHub latest → checksum →
+  download → "restart OBS to apply" (running plugin DLL is locked). Installer re-run is the manual path.
+- **Versioning:** plugin semver = repo tag; `settings_schema` migrations are explicit and tested.
+
+---
+
+## 16. Testing strategy
+- **Golden parity (offline, `cargo test`):** EDID block bytes (§9.1); NovaStar frame bytes
+  (App. A §12.4 vectors); ATEM serialization/state fixtures (§10.1); profile-builder snapshots
+  vs `LED_18x2_2304x512_RGB_v3_fixed.json` structure for 18×2/9×1.
+- **Ported scenarios:** `setup/setup.test.ts` flows (install→inject→fresh→uninstall equivalents
+  for the builder/wizard), `tests/core.test.ts` / `tests/topology.test.ts` scenarios.
+- **Fakes:** scrubbed ATEM daemon sessions replayed by `ledwall-testkit`; virtual serial/USB
+  loopback from NovaStar vectors. No hardware in CI-style runs (and no GH runner assumed — local `cargo test` is the gate, as with v1.1.3/v1.2.0).
+- **Hardware (supervised, non-service windows only):** ATEM scripted sessions incl. real
+  YouTube test streams (unlisted, short, rotate key after); NovaStar live read + apply→restore
+  round-trip with cabinets present; blink latency measurement; EDID apply→verify→reset on Windows.
+- **Secret gate:** fixture-diff grep for key/token patterns in CI/local pre-commit step.
+
+---
+
+## 17. Phases (aligned to plan §9)
+0. Spikes & oracles: shim proof-of-life dock (Win + 1 other OS), ATEM capture harness, NovaStar
+   vector freeze + control-link read, helper IPC POC, blink measurement, macOS EDID feasibility.
+1. `atem-protocol` + `novastar-protocol` parity-green.
+2. Plugin skeleton: dock tabs, readiness header, settings, credential store.
+3. Catalogue + discovery + profile builder + zone assignments/presets.
+4. EDID helper + panel + Sync Check.
+5. NovaStar panel (status/plan/apply/restore).
+6. ATEM console + streaming manager.
+7. Installer per OS, checksums, update check; fresh-machine rehearsal ×2 OSes.
+
+## 18. Risks (normative mitigations in §§ above)
+Qt/ABI mismatch (shim version check, Phase 0 spike) · ATEM protocol port size (fixture gate before GUI) ·
+undocumented NovaStar control protocol (golden vectors first, manual fallback always) ·
+macOS EDID limits (guided/verify-only honesty, §7/§9.2) · unsigned binaries (fixed helper surface,
+checksums, walkthroughs) · live-service safety (hardware tests scheduled, backups first).
+
+---
+
+## Appendix A — Source references in `led-l2-protocols` and upstream
+
+Base: <https://github.com/beznet22/led-l2-protocols/blob/main> (pin: `ffc3afb6322ec0a25aadcdcb324f2d14baf4d420`;
+re-pin at fixture capture and record the hash with fixtures). Full mapping with hyperlinks:
+`docs/led-wall-control-obs-plugin-plan.md` §12 in this repo. Headlines:
+
+- **Collection/profile:** `obs/LED_18x2_2304x512_RGB_v3_fixed.json`,
+  `obs/profile_LED_Wall_2304x512_basic.ini`, `obs/manifests/legacy/LED_18x2_2304x512_RGB_v3*.json`,
+  `obs/tools/legacy/fix_manifest.ts`, `obs/tools/legacy/apply_hotkeys.ts`,
+  `obs/OPERATOR_GUIDE.md`, `obs/OBS_VERIFICATION.md`.
+- **Setup app (superseded UX spec):** `setup/main.ts`, `setup/paths.ts`, `setup/prompts.ts`,
+  `setup/edid.ts`, `setup/setup.test.ts`, `setup/README.md`; legacy `led-wall-setup`, `install.cmd`.
+- **EDID:** `obs/tools/edid_override.ts` (generator), `obs/tools/apply_edid_timings.ps1`,
+  `obs/tools/reset_edid_override.ps1`, `obs/tools/setup_led_laptop.ps1`, `obs/tools/cleanup_led_laptop.ps1`.
+- **NovaStar (ours):** `devices/aowe/f500/test_topology.ts`, `devices/aowe/f500/single_cabinet.md`,
+  `devices/aowe/f500/backups/*` (`.oscfg`, `.scr`, `rcfgx/`), `core/stream_engine.ts`,
+  `core/device_codec.ts`, `core/mock_codec.ts`, `core/ether.ts`, `core/query_pcap.ts`,
+  `tests/core.test.ts`, `tests/topology.test.ts`, `docs/BLUEPRINT.md`.
+- **NovaStar (upstream, MIT):** <https://github.com/sarakusha/novastar> — `@novastar/screen` ^3.5.0,
+  `@novastar/serial` ^3.5.0, `@novastar/native` ^3.4.0, `@novastar/usb` ^0.1.0; docs <https://sarakusha.github.io/novastar/>.
+  Clean-room reimplementation with golden parity (D9).
+- **ATEM (upstream, MIT):** <https://github.com/Sofie-Automation/sofie-atem-connection>
+  (`atem-connection`, port source §10) and <https://github.com/guycochran/atem-mcp-server>
+  (MCP oracle driver; mapping inventoried, transport discarded).
+  In-repo ATEM artefacts: `obs/tools/atem_media_stills.ts`, `obs/tools/atem_stream_test.ts`,
+  ATEM sections of `obs/OBS_VERIFICATION.md`.
+- **Release precedents:** `obs/tools/package_release.sh`, `.github/workflows/release.yml`,
+  `.github/workflows/ci.yml`, `VERSION`.
+
+## Appendix B — Decision log
+D1–D18 as recorded in the plan (§11 there). Cross-platform (D3) and the corrected live
+topology (ATEM inside the wall path, §2/§14) are normative over earlier working notes that
+described the ATEM USB path as abandoned or the wall path as ATEM-free.
+
+## Appendix C — Glossary
+**CMS130** NovaStar sending processor (control link + HDMI input). **AOWE F500** receiving
+cards/cabinets downstream. **Live Camera** OBS source carrying ATEM program into OBS zones.
+**SCALE ON/OFF** NovaStar processor scaling mode (ON for 9×1 test with 2304-wide input;
+OFF = 1:1 for full wall). **Sync Check** readiness-header format agreement display (§14).
+**Golden vector** frozen input/output byte+state pair from the reference implementation.
