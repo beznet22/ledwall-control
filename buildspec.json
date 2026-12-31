@@ -1,0 +1,32 @@
+{
+    "_todo": "Phase 0: fill obs-studio/prebuilt/qt6 hashes from the OBS 33.0.3 obs-deps release (ARCH §3.1 — template master pins stale OBS 31.1.1 deps, do not copy).",
+    "dependencies": {
+        "obs-studio": {
+            "version": "33.0.3",
+            "baseUrl": "https://github.com/obsproject/obs-studio/archive/refs/tags",
+            "label": "OBS sources",
+            "hashes": { "macos": "TODO", "windows-x64": "TODO" }
+        },
+        "prebuilt": {
+            "version": "TODO",
+            "baseUrl": "https://github.com/obsproject/obs-deps/releases/download",
+            "label": "Pre-Built obs-deps",
+            "hashes": { "macos": "TODO", "windows-x64": "TODO" }
+        },
+        "qt6": {
+            "version": "TODO",
+            "baseUrl": "https://github.com/obsproject/obs-deps/releases/download",
+            "label": "Pre-Built Qt6 (>= 6.10 required by OBS 33)",
+            "hashes": { "macos": "TODO", "windows-x64": "TODO" }
+        }
+    },
+    "platformConfig": {
+        "macos": { "bundleId": "com.beznet22.ledwall-control" }
+    },
+    "name": "ledwall-control",
+    "displayName": "LED Wall Control",
+    "version": "0.1.0",
+    "author": "beznet22",
+    "website": "https://github.com/beznet22/ledwall-control",
+    "email": ""
+}

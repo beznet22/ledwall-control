@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>LedWallMainForm</class>
+ <widget class="QWidget" name="LedWallMainForm">
+  <property name="windowTitle">
+   <string>LED Wall Control</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QLabel" name="spikeLabel">
+     <property name="text">
+      <string>LED Wall Control — M0 shim spike (forms skeleton; real tabs land in v0.1)</string>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
