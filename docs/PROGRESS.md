@@ -4,6 +4,20 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Standalone installer crate implemented (ARCH §15) ✅
+- **`crates/installer`:** OBS 33 plugin-dir resolution per OS (Windows: `OBS_PLUGINS_PATH` else
+  `%ProgramData%\obs-studio\plugins`; Linux: XDG/`~/.local/share`; macOS: Library/Application
+  Support), payload = `ledwall-control/` folder beside the exe (module binary required,
+  DLL-name==folder-name), OBS-closed guard (tasklist/pgrep), recursive copy with per-file SHA-256
+  verification, `--dry-run`, `--payload/--dest` overrides, SmartScreen/Gatekeeper notes,
+  exit codes 0/2/3/4.
+- **Tests:** 6 passed (per-OS dirs, copy+verify, dry-run writes nothing, OBS guard, missing payload).
+  **Live smoke:** `--dry-run` against the real built DLL prints the exact plan and writes nothing;
+  a real install attempt was correctly **blocked (exit 3)** because an OBS instance is currently
+  running on this laptop (started 21:31, live profile — not ours to close; left untouched).
+- **Next:** Setup tab + first-load prompt in the dock; package payload assembly (CMake install
+  rule → `ledwall-control/` folder + helper); ATEM oracle when reachable.
+
 ## 2026-12-31 (post-service) — Wall tab adopts profile builder (`wall_apply` behind confirm) ✅
 - **Rust (`wall_apply` action):** renders profile `basic.ini` from an existing profile template
   (`render_basic_ini`, BOM-safe), creates `<config>/basic/profiles/LED_Wall_<W>x<H>/`, writes
