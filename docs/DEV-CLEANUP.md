@@ -22,10 +22,14 @@ without the laptop owner's explicit say-so.
 | Desktop buttons | `%USERPROFILE%\Desktop\LED Wall Update.lnk`, `LED Wall Reset - Install.lnk`, `LED Wall Uninstall.lnk` | Delete `.lnk` files (or keep if owner uses them — owner decision) | Absent from Desktop |
 | Setup payload + shim | `%LOCALAPPDATA%\LEDWall\` (`led-wall.cmd`, `make_shortcuts.ps1`, tools) | Delete folder | Absent |
 | Config backups from installs/tests | `%USERPROFILE%\led-obs-backups\` | Delete folder | Absent |
-| Toolchain (when installed for M0+): Rust | `%USERPROFILE%\.cargo`, `%USERPROFILE%\.rustup`, PATH entries | `rustup self uninstall`; remove PATH entries | `cargo` not found; PATH clean |
-| Toolchain: VS Build Tools / CMake / Qt6 / obs-deps downloads | System-wide (VS) + download caches | VS Installer → uninstall Build Tools workload; delete Qt/obs-deps download dirs + `%TEMP%` extracts | `cmake`/`qmake` absent; vswhere shows none |
+| Toolchain (installed 2026-12-31 for M0): Rust 1.101.0 (MSVC) | `%USERPROFILE%\.cargo`, `%USERPROFILE%\.rustup`; user PATH entry `%USERPROFILE%\.cargo\bin` added | `rustup self uninstall`; remove the PATH entry | `cargo`/`rustc` not found; PATH clean |
+| Toolchain: CMake 4.5.2 (portable) | `%LOCALAPPDATA%\Programs\CMake\` (+ `bin` added to user PATH) | Delete folder; remove PATH entry | `cmake` not found |
+| Toolchain: VS Build Tools 2022 + Windows SDK (system-wide) | `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools` (MSVC 14.44.35207) + `C:\Program Files (x86)\Windows Kits\10` (SDK 10.0.26100). Note: first pass installed only the 1.3 GB shell; a modify pass completed the toolset 2026-12-31 | VS Installer → uninstall "Visual Studio Build Tools 2022"; then remove leftover "Windows Software Development Kit" via Apps settings if present | `vswhere -all` empty; no `link.exe` under VS dirs |
+| OBS deps downloads/extractions (M0 shim spike) | `%TEMP%\opencode\obsdeps\` (windows-deps 64 MB + windows-qt6 249 MB + obs-studio-33.0.3 source zips, extracted `deps\`/`qt6\`/`src\` incl. libobs build tree) | Delete folder (after final push verified) | Folder absent |
+| Toolchain downloaders | `%TEMP%\opencode\toolchain\` (`rustup-init.exe`, `vs_BuildTools.exe`, `cmake.zip`, `cmx\`) | Delete folder | Absent |
+| Plugin repo clone (stable) | `C:\Users\Public\led-wall-control\` (moved from `%TEMP%` 2026-12-31; `origin` = beznet22/ledwall-control) | Delete folder **only after** final push verified clean | Folder absent; GitHub repo has final commits |
 | Tailscale (if installed for §14A spikes) | System install + daemon state | Official uninstaller / `tailscale logout` first, then uninstall; remove node from tailnet (admin console) | `tailscale` absent; device gone from console |
-| Temp working dirs | `%TEMP%\opencode\` (`ledwall-control` clone, `ledpkg\`, `ghdl\`, `led-aot*.exe`, `wt-v113` remnants, dbg/test logs) | Delete `%TEMP%\opencode\` subtree (after final push verified) | Folder absent |
+| Temp working dirs | `%TEMP%\opencode\` (`ledpkg\`, `ghdl\`, `led-aot*.exe`, `wt-v113` remnants if any, dbg/test logs, `synth_edid.bin`, `edidgen.mjs`, `cargo-*.log`) | Delete `%TEMP%\opencode\` subtree (after final push verified) | Folder absent |
 | led-l2-protocols build byproducts | `dist\`, `release-staging\` in the repo clone (gitignored) | Delete both folders | Absent; `git status` clean |
 | Bun (pre-existing on this laptop) | `%USERPROFILE%\.bun` | **Leave** unless owner wants it gone — predates plugin work | — |
 
@@ -38,7 +42,7 @@ without the laptop owner's explicit say-so.
 - Windows user account, other applications, and personal files.
 
 ## 4. Final verification pass
-1. `Get-Command gh, cargo, cmake, qmake, tailscale` → all absent (except any §2-keep decisions).
+1. `Get-Command gh, cargo, rustc, cmake, qmake, tailscale` → all absent; `vswhere -all` → `[]` (except any §2-keep decisions).
 2. `cmdkey /list` → no `gh:` / project entries.
 3. PATH (user + system) → no project/toolchain entries added by this project.
 4. `%APPDATA%\obs-studio\user.ini` → owner-approved defaults.
