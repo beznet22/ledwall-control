@@ -109,6 +109,20 @@ impl Settings {
         serde_json::to_string_pretty(self).map_err(|e| protokit::Error::Protocol(e.to_string()))
     }
 
+    /// Apply a named preset (§8.1): replace assignments for zone ids the
+    /// preset names (other zones keep their current source), set wide
+    /// scene source + border style. Pure data — visibility flips happen
+    /// in the plugin layer.
+    pub fn apply_zone_preset(&mut self, preset: &ZonePreset) {
+        for (id, src) in self.zones.iter_mut() {
+            if let Some((_, wanted)) = preset.zones.iter().find(|(pid, _)| pid == id) {
+                *src = wanted.clone();
+            }
+        }
+        self.wide_source = preset.wide.clone();
+        self.border_style = preset.border_style;
+    }
+
     /// Seed presets from today's F1–F9 recipes (D15): per-zone source triples
     /// Left/Right camera-led, Center scripture-over-branding, Wide=scripture.
     pub fn seed_presets() -> Vec<ZonePreset> {

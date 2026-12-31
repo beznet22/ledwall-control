@@ -2,6 +2,7 @@
 //! settings model. No libobs/Qt dependencies — headless-testable.
 //! GUI and operator-API are thin frontends over these types (§14A.3).
 
+pub mod builder;
 pub mod catalogue;
 pub mod settings;
 pub mod zones;

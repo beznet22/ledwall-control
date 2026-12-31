@@ -38,6 +38,21 @@ pub struct Catalogue {
     pub presets: Vec<LayoutPreset>,
 }
 
+/// Generate arrangement presets for a cabinet model from cols×rows grids
+/// (ARCH §7.2 generated grids; favourites pinned by the caller via ids).
+pub fn generate_presets(model: &CabinetModel, grids: &[(u32, u32)]) -> Vec<LayoutPreset> {
+    grids
+        .iter()
+        .map(|&(cols, rows)| LayoutPreset {
+            id: format!("{}-{cols}x{rows}", model.id),
+            cabinet_model_id: model.id.clone(),
+            cols,
+            rows,
+            favourite: false,
+        })
+        .collect()
+}
+
 impl Catalogue {
     pub fn model(&self, id: &str) -> Option<&CabinetModel> {
         self.cabinet_models.iter().find(|m| m.id == id)
