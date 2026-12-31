@@ -4,6 +4,15 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Payload assembly wired (CMake install staging) ✅
+- **CMake:** helper crate now builds as part of the shim build (custom command + target dep, same
+  source-glob tracking); install rules stage `dist/{ledwall-control.dll, helper.exe,
+  data/locale/en-US.ini}` via `cmake --install build --config Release --prefix dist`.
+- **Verified end-to-end:** installer `--dry-run --payload dist` prints the exact 3-file SHA-256 plan
+  and writes nothing; payload `helper.exe status` runs and matches the live NovaStar display.
+  Release packaging renames `dist/` → `ledwall-control/` beside `ledwall-installer.exe` in the zip.
+- **Next:** Setup tab + first-load prompt; release zip assembly script; ATEM oracle when reachable.
+
 ## 2026-12-31 — Standalone installer crate implemented (ARCH §15) ✅
 - **`crates/installer`:** OBS 33 plugin-dir resolution per OS (Windows: `OBS_PLUGINS_PATH` else
   `%ProgramData%\obs-studio\plugins`; Linux: XDG/`~/.local/share`; macOS: Library/Application

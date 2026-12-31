@@ -37,11 +37,31 @@ add_custom_command(
   VERBATIM)
 add_custom_target(ledwall_rust DEPENDS ${RUST_LIB})
 
+# --- EDID helper binary (crates/helper, one-shot elevated CLI; ARCH §9.2) ---
+if(WIN32)
+  set(HELPER_EXE ${RUST_PROFILE_DIR}/helper.exe)
+else()
+  set(HELPER_EXE ${RUST_PROFILE_DIR}/helper)
+endif()
+file(GLOB_RECURSE HELPER_SOURCES
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/helper/src/*.rs
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/edid-core/src/*.rs
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/helper/Cargo.toml
+  ${CMAKE_CURRENT_SOURCE_DIR}/crates/edid-core/Cargo.toml)
+add_custom_command(
+  OUTPUT ${HELPER_EXE}
+  COMMAND ${CARGO_EXE} build -p helper $<IF:$<CONFIG:Debug>,,--release>
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  DEPENDS ${HELPER_SOURCES}
+  COMMENT "Building EDID helper (helper crate)"
+  VERBATIM)
+add_custom_target(ledwall_helper DEPENDS ${HELPER_EXE})
+
 add_library(ledwall-control MODULE
   src/plugin-main.cpp
   src/dock_windows.cpp
   src/forms/main.ui)
-add_dependencies(ledwall-control ledwall_rust)
+add_dependencies(ledwall-control ledwall_rust ledwall_helper)
 
 target_link_libraries(ledwall-control PRIVATE
   OBS::libobs
@@ -62,3 +82,14 @@ set_target_properties(ledwall-control PROPERTIES
   AUTOUIC ON
   AUTORCC ON
   AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/src/forms")
+
+# --- Payload staging (ARCH §15): `cmake --install build --config Release
+# --prefix dist` assembles dist/ledwall-control/{<module>,data/locale/,helper}
+# — the exact folder shape the standalone installer copies into OBS's
+# plugin directory.
+install(TARGETS ledwall-control
+  LIBRARY DESTINATION .
+  RUNTIME DESTINATION .)
+install(FILES ${HELPER_EXE} DESTINATION .)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/data/locale/en-US.ini
+  DESTINATION data/locale)
