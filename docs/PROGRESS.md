@@ -18,6 +18,16 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2027-01-01 — NovaStar USB transport (nusb, compile-verified) ✅
+- **`novastar-protocol::usb`:** VID/PID 0483:5720 discovery, vendor-interface selection
+  (FF/06/50 preferred, 0x01/0x81 fallback, alt 0), claim, USBC 31-byte command block +
+  frame + ZLP-on-exact-multiple sends, non-blocking IN poll via pending-transfer/wait-zero.
+  Impl of the session `Transport` trait. Nothing opens a device except explicit
+  `open_first()` from supervised session code — NOT exercised yet (live service; first use is
+  the post-service supervised status read). Tests: command-block shape + IDs.
+- **Workspace 117 passed.** Session paused here by user; resume from the post-service queue in
+  `docs/V01-EXIT-GATE.md` (OBS load checks of recent tabs, USB status read, ATEM oracle).
+
 ## 2027-01-01 — Update-check evaluation logic ✅
 - **Core:** `core::update` semver-ish parse/compare (v-prefix, missing components, suffixes
   ignored). **Plugin:** `update_evaluate {latest}` returns current/latest/available + the

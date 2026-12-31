@@ -16,6 +16,7 @@
 pub mod frame;
 pub mod scr;
 pub mod session;
+pub mod usb;
 
 pub use session::{Session, Transport};
 

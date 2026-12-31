@@ -7,4 +7,5 @@ repository.workspace = true
 description = "NovaStar CMS130 control-link protocol (clean-room, golden-byte parity)"
 
 [dependencies]
+nusb = "0.2"
 protokit = { path = "../protokit" }
