@@ -7,6 +7,9 @@
 /// Override [General] Name and [Video] dimensions/fps in an ini template.
 /// Missing keys are appended at the end of their section.
 pub fn render_basic_ini(template: &str, profile_name: &str, width: u32, height: u32) -> String {
+    // OBS writes basic.ini with a UTF-8 BOM; strip it or the first
+    // section header ([General]) is not recognised.
+    let template = template.strip_prefix('\u{FEFF}').unwrap_or(template);
     let video: [(&str, String); 7] = [
         ("BaseCX", width.to_string()),
         ("BaseCY", height.to_string()),
@@ -585,6 +588,15 @@ mod tests {
         // Border off: nothing visible in Border Frame.
         let border = sources.iter().find(|s| s["name"] == "Border Frame").unwrap();
         assert!(border["settings"]["items"].as_array().unwrap().iter().all(|i| i["visible"] == false));
+    }
+
+    #[test]
+    fn bom_template_general_section_recognised() {
+        // Live OBS basic.ini starts with a UTF-8 BOM before [General].
+        let ini = render_basic_ini("\u{FEFF}[General]\nName=Old\n\n[Video]\nBaseCX=2304\nBaseCY=512\n", "NewProfile", 1152, 256);
+        assert_eq!(ini.matches("[General]").count(), 1, "no duplicate General: {ini}");
+        assert!(ini.contains("Name=NewProfile") && !ini.contains("Name=Old"));
+        assert!(ini.contains("BaseCX=1152"));
     }
 
     #[test]

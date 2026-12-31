@@ -4,6 +4,18 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 (post-service) — Profile builder validated in OBS + BOM bug fixed ✅
+- **Bug found by real-template diff:** live `basic.ini` carries a UTF-8 BOM; `render_basic_ini` missed
+  the `[General]` header and duplicated it. Fixed (strip BOM) + regression test. Re-diff vs the live
+  template is now exactly `Name` + 4 video keys. Core tests 15 passed.
+- **OBS validation PASS:** rendered `LED_Test_1152x256` profile + generated 1152×256 collection →
+  log `2026-12-31 19-13-40.txt`: base/output 1152x256, fps 60/1, `Switched to scene 'Main Service'`.
+- New dev tool `crates/core/examples/gen_profile.rs` (same pattern as `gen_collection.rs`).
+- **Cleanup:** test profile + staged collection removed; live `user.ini` byte-identical (SHA match);
+  profiles/scenes dirs back to pre-test contents.
+- **Next:** EDID helper Windows backend (v0.2 slice start) or ATEM oracle capture; profile-builder
+  adoption into the plugin Wall tab (write profile+collection to real OBS dirs behind confirm).
+
 ## 2026-12-31 — NovaStar `.scr` codec FROZEN (byte parity vs TS oracle) ✅
 - **Format derived + implemented** (`crates/novastar-protocol/src/scr.rs`, clean-room from the DSCI
   wire format): 54-byte DSCI header (byte-sum checksums — the "CRC" is a plain byte sum), DVI/screen/
