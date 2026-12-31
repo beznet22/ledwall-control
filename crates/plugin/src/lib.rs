@@ -26,6 +26,9 @@ pub const ABI_VERSION: &str = "ledwall-abi-v1";
 /// Opaque handle returned to the shim (owns core state + callback copy).
 pub struct LwHandle {
     cb: LwCallbacks,
+    /// In-memory settings (persisted via the module config path by the
+    /// shim in a later slice; first-run state lives here for now).
+    settings: core::settings::Settings,
 }
 
 /// Shim → core callback table (ARCH §5.3). Pointers are shim-owned;
@@ -80,7 +83,7 @@ fn plan_summary(width: u32, height: u32) -> String {
 #[no_mangle]
 pub unsafe extern "C" fn lw_create(cb: *const LwCallbacks) -> *mut LwHandle {
     let cb = if cb.is_null() { LwCallbacks::default() } else { *cb };
-    let handle = Box::into_raw(Box::new(LwHandle { cb }));
+    let handle = Box::into_raw(Box::new(LwHandle { cb, settings: core::settings::Settings::default() }));
     if let Some(f) = (*handle).cb.on_ready {
         let msg = format!("Core ready - default wall 2304x512 (18x2), {}.", plan_summary(2304, 512).lines().next().unwrap_or(""));
         if let Ok(c) = CString::new(msg) {
@@ -187,6 +190,39 @@ fn wall_apply(args: &serde_json::Value) -> String {
     )
 }
 
+fn setup_status_json(settings: &core::settings::Settings) -> String {
+    serde_json::json!({
+        "needs_setup": settings.needs_first_run_setup(),
+        "mode": settings.mode,
+        "layout": settings.layout.as_ref().map(|l| serde_json::json!({
+            "cols": l.cols, "rows": l.rows,
+            "width": l.screen_width, "height": l.screen_height,
+            "cabinet": l.cabinet_model_id, "source": l.source,
+        })),
+    })
+    .to_string()
+}
+
+/// `setup_complete`: record the operator's manual wall size as the
+/// layout choice (D6 manual entry is source of truth), clearing the
+/// first-run prompt. Cabinet cols/rows default to 128x256 modules.
+fn setup_complete(settings: &mut core::settings::Settings, args: &serde_json::Value) -> String {
+    let width = args.get("width").and_then(|v| v.as_u64()).unwrap_or(2304) as u32;
+    let height = args.get("height").and_then(|v| v.as_u64()).unwrap_or(512) as u32;
+    let cols = args.get("cols").and_then(|v| v.as_u64()).map(|v| v as u32).unwrap_or_else(|| (width / 128).max(1));
+    let rows = args.get("rows").and_then(|v| v.as_u64()).map(|v| v as u32).unwrap_or_else(|| (height / 256).max(1));
+    settings.layout = Some(core::settings::LayoutChoice {
+        preset_id: None,
+        cabinet_model_id: "manual".into(),
+        cols,
+        rows,
+        screen_width: width,
+        screen_height: height,
+        source: "manual".into(),
+    });
+    setup_status_json(settings)
+}
+
 fn into_cstring(s: String) -> *mut c_char {
     CString::new(s).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
 }
@@ -226,6 +262,8 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
                 Err(e) => format!("error: generate: {e}"),
             }
         }
+        "setup_status" => setup_status_json(&(*h).settings),
+        "setup_complete" => setup_complete(&mut (*h).settings, &args),
         "wall_apply" => wall_apply(&args),
         other => format!("error: unknown action '{other}'"),
     };
@@ -291,6 +329,25 @@ mod tests {
         let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
         assert!(s.contains("LED_2304x512_Wall") && s.contains("left x=0"), "summary: {s}");
         unsafe { lw_free_string(out) };
+        unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn setup_flow_first_run_then_complete() {
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let act = CString::new("setup_status").unwrap();
+        let empty = CString::new("{}").unwrap();
+        let out = unsafe { lw_on_action(h, act.as_ptr(), empty.as_ptr()) };
+        let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+        assert!(s.contains("\"needs_setup\":true"), "initial: {s}");
+        unsafe { lw_free_string(out) };
+
+        let act2 = CString::new("setup_complete").unwrap();
+        let args = CString::new(r#"{"width":2304,"height":512}"#).unwrap();
+        let out2 = unsafe { lw_on_action(h, act2.as_ptr(), args.as_ptr()) };
+        let s2 = unsafe { std::ffi::CStr::from_ptr(out2) }.to_str().unwrap().to_string();
+        assert!(s2.contains("\"needs_setup\":false") && s2.contains("\"cols\":18") && s2.contains("\"rows\":2"), "complete: {s2}");
+        unsafe { lw_free_string(out2) };
         unsafe { lw_destroy(h) };
     }
 

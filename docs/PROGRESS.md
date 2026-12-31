@@ -4,6 +4,20 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Setup tab + first-load prompt wired ✅ (compile-verified)
+- **Core:** `Settings::needs_first_run_setup()` (no layout chosen) + test. **Plugin:** handle now
+  owns in-memory `Settings`; `setup_status` action returns JSON state, `setup_complete` records a
+  manual layout choice (cols/rows derived from 128x256 modules unless given) and clears the prompt.
+  Plugin tests 7, core 17, **workspace 55 passed**.
+- **Shim:** Setup tab is now first in the dock (welcome text + "Go to Wall tab" button);
+  `refresh_setup_status()` runs after `lw_create` in post-load, updates the label from core state
+  and selects the Setup tab on first run. New locale keys.
+- **Load test deferred:** an OBS instance is currently running on this laptop (user's, live
+  profile) — no second instance launched. DLL compiles clean (483 KB); load re-verification rides
+  the next OBS-closed window (procedure unchanged, `OBS_PLUGINS_PATH` staging).
+- **Next:** release zip assembly; ATEM oracle when reachable; settings persistence via module
+  config path; hotkey registration for generated collections.
+
 ## 2026-12-31 — Payload assembly wired (CMake install staging) ✅
 - **CMake:** helper crate now builds as part of the shim build (custom command + target dep, same
   source-glob tracking); install rules stage `dist/{ledwall-control.dll, helper.exe,

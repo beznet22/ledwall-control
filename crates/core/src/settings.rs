@@ -91,6 +91,12 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// First-load prompt condition (D13 Setup tab): no wall layout has
+    /// been chosen yet.
+    pub fn needs_first_run_setup(&self) -> bool {
+        self.layout.is_none()
+    }
+
     /// Load from JSON text, migrating forward-only: missing/older schema
     /// fields take defaults; unknown fields are preserved-then-dropped by
     /// serde (documented behaviour — never corrupt silently, §17 invariants).
@@ -175,6 +181,23 @@ mod tests {
         assert!(!json.contains("key"), "settings must never carry secrets: {json}");
         let back = Settings::from_json(&json).unwrap();
         assert_eq!(back, s);
+    }
+
+    #[test]
+    #[test]
+    fn first_run_setup_until_layout_chosen() {
+        let mut s = Settings::default();
+        assert!(s.needs_first_run_setup());
+        s.layout = Some(LayoutChoice {
+            preset_id: None,
+            cabinet_model_id: "manual".into(),
+            cols: 18,
+            rows: 2,
+            screen_width: 2304,
+            screen_height: 512,
+            source: "manual".into(),
+        });
+        assert!(!s.needs_first_run_setup());
     }
 
     #[test]

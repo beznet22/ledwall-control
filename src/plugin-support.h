@@ -43,4 +43,8 @@ const LwCallbacks *ledwall_callbacks();
 
 // Core handle owned by plugin-main.cpp (valid after post_load).
 void *ledwall_core_handle();
+
+// Query core setup state; updates the Setup tab label and selects the
+// Setup tab on first run. Call after lw_create in post_load.
+void refresh_setup_status();
 #endif

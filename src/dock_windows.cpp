@@ -26,6 +26,8 @@
 
 namespace {
 QLabel *status_label = nullptr;
+QLabel *setup_label = nullptr;
+QTabWidget *tabs_widget = nullptr;
 QSpinBox *width_spin = nullptr;
 QSpinBox *height_spin = nullptr;
 QComboBox *wide_combo = nullptr;
@@ -101,6 +103,27 @@ void on_build_clicked()
 }
 } // namespace
 
+void refresh_setup_status()
+{
+	void *handle = ledwall_core_handle();
+	if (!handle) {
+		return;
+	}
+	char *result = lw_on_action(handle, "setup_status", "{}");
+	if (!result) {
+		return;
+	}
+	const QString json = QString::fromUtf8(result);
+	lw_free_string(result);
+	const bool needs = json.contains("\"needs_setup\":true");
+	if (setup_label) {
+		setup_label->setText(obs_module_text(needs ? "LEDWallControl.SetupNeeds" : "LEDWallControl.SetupDone"));
+	}
+	if (needs && tabs_widget) {
+		tabs_widget->setCurrentIndex(0);
+	}
+}
+
 const LwCallbacks *ledwall_callbacks()
 {
 	static LwCallbacks cb;
@@ -119,6 +142,20 @@ void create_ledwall_dock()
 	auto *dock_layout = new QVBoxLayout(dock);
 
 	auto *tabs = new QTabWidget(dock);
+	tabs_widget = tabs;
+
+	// Setup tab (first): first-load prompt until a wall layout is chosen.
+	auto *setup_tab = new QWidget(tabs);
+	auto *setup_layout = new QVBoxLayout(setup_tab);
+	setup_label = new QLabel(obs_module_text("LEDWallControl.SetupNeeds"), setup_tab);
+	setup_label->setWordWrap(true);
+	setup_layout->addWidget(setup_label);
+	auto *goto_wall = new QPushButton(obs_module_text("LEDWallControl.GoToWallTab"), setup_tab);
+	QObject::connect(goto_wall, &QPushButton::clicked, tabs, [tabs]() { tabs->setCurrentIndex(1); });
+	setup_layout->addWidget(goto_wall);
+	setup_tab->setLayout(setup_layout);
+	tabs->addTab(setup_tab, obs_module_text("LEDWallControl.SetupTab"));
+
 	auto *wall_tab = new QWidget(tabs);
 	auto *form = new QFormLayout(wall_tab);
 
