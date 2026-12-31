@@ -558,17 +558,37 @@ per-OS capture+input proof, `tailscale up/logout` cycle, Serve-vs-bind decision.
 
 ---
 
-## 17. Phases (aligned to plan §9)
-0. Spikes & oracles: shim proof-of-life dock (Win + 1 other OS), ATEM capture harness, NovaStar
-   vector freeze + control-link read, helper IPC POC, blink measurement, macOS EDID feasibility.
-1. `atem-protocol` + `novastar-protocol` parity-green.
-2. Plugin skeleton: dock tabs, readiness header, settings, credential store.
-3. Catalogue + discovery + profile builder + zone assignments/presets.
-4. EDID helper + panel + Sync Check.
-5. NovaStar panel (status/plan/apply/restore).
-6. ATEM console + streaming manager.
-6.5. Remote support (§14A): Tailscale session lifecycle, browser-desktop backends (all 3 OSes), operator API + consent/audit. Phase 0 spikes per-OS capture/input before this phase starts.
-7. Installer per OS, checksums, update check; fresh-machine rehearsal ×2 OSes.
+## 17. Delivery slices — every release is a complete, deployable update (0.1 → 1.0)
+
+Work is delivered as **vertical slices**, not horizontal layers: each numbered release is a
+complete feature users can install and run (full installer asset + in-plugin update path from
+v0.1 onward), and each subsequent release is an update on top of it until **v1.0** (all
+D1–D22 acceptance criteria met on all three OSes). Status lives in `ROADMAP.md`; dated
+evidence lives in `PROGRESS.md`.
+
+**Rollout rule:** Windows-first per slice (reference platform), macOS/Linux parity completed
+in follow-up updates and swept clean by v0.8; v1.0 requires full parity + fresh-machine
+rehearsal on Windows, macOS, and Linux. D20 ("all OSes") therefore reads: *all OSes by 1.0*.
+
+| Ver | Slice | Scope (in) | Exit gate |
+|---|---|---|---|
+| **M0** *(internal milestone, not a release)* | Spikes & oracles | Shim proof-of-life dock (Win + 1 other OS); ATEM capture harness + oracle fixtures; NovaStar vector freeze + control-link read; helper IPC POC; blink latency measurement (USB-C vs HDMI capture routes); macOS EDID feasibility; `atem-protocol` + `novastar-protocol` + `edid-core` parity-green headless | Each spike answers go/no-go with measured results recorded in `PROGRESS.md` |
+| **0.1** | **Wall Builder** | Installer (Win; other OSes if no extra cost) + plugin shell (Setup/Wall/Settings tabs, readiness header); catalogue (manual entry + seeded presets, §7.2); profile/collection builder (§8.2) generalised from the canonical fixed manifest; zone assignments + presets + hotkeys (§8); border; projector (App. D `obs_frontend_open_projector`); EDID shown as *guidance only* (required timings computed, no apply yet) | Fresh-machine install → built profile matches canonical 18×2 structure (snapshot parity, App. A §12.1); service-usable without the TS setup app; settings schema v1 |
+| **0.2** | **EDID** | `ledwall-helper` Windows backend + EDID panel (§9.2: apply/reset/status), Sync Check display leg (§14); Linux/macOS paths guided/virtual per §9.2, completed in 0.8 | Windows override byte-identical to `edid_override` (§9.1); apply→verify→reset round-trip supervised |
+| **0.3** | **NovaStar Read** | Control-link discovery (§11): processor stored-layout read → auto-resolution proposal in wizard; NovaStar panel read-only (status + Plan diff) | Live read against CMS130 (supervised); manual fallback exercised with processor absent |
+| **0.4** | **NovaStar Write** | Backup-first apply/restore + restore list (§11.2) | Supervised apply→restore round-trip on the real wall; backup verified restorable |
+| **0.5** | **ATEM Console** | PVW/PGM, transitions, DSK, media-pool backgrounds, OBS-graphics routing (§10.3) | Scripted switching/DSK session vs real Mini Pro (non-service window); fixture parity holds |
+| **0.6** | **Streaming** | Generic RTMP(S) presets + credential-store keys, stream/record control, live stats + cache warnings (§10.5) | Real YouTube test stream started/stopped from GUI (unlisted, key scrubbed/rotated) |
+| **0.7** | **Remote Support** | §14A in full on Windows: Tailscale session lifecycle, browser desktop (DXGI backend), operator API (full actions, consent/audit) | End-to-end session: join → browser desktop → API action → timed auto-logout, supervised |
+| **0.8** | **OS Parity sweep** | macOS/Linux completions: capture/input backends (ScreenCaptureKit, X11/PipeWire), EDID mac/linux paths (§9.2), credential stores, installer rehearsals | Feature checklist green on all 3 OSes; fresh-machine rehearsal ×3 |
+| **0.9** | **Hardening** | Diagnostics bundle export, catalogue-editor polish, update-check grace UX, locale `en-US` completeness, regression sweep (all parity suites + prior slices) | No open P1 defects; rollback (prior-version reinstall) rehearsed |
+| **1.0** | **Release** | Freeze: D1–D22 acceptance verified; signed checksums published; docs (operator guide successor) final | All slice gates green on Win/macOS/Linux; fresh-machine rehearsal ×3 OSes |
+
+**Per-slice invariants:** full installer release asset (SHA-256 published) · in-plugin updater
+works from 0.1 onward · settings migrate **forward-only** (older settings open with defaults for
+new fields; schema version bumps are tested) · previous release assets stay downloadable
+(rollback = reinstall prior version; settings newer than the binary warn, never corrupt silently) ·
+parity/supervised-hardware gates scoped to the slice; live-service safety (§16) always applies.
 
 ## 18. Risks (normative mitigations in §§ above)
 Qt/ABI mismatch (shim version check, Phase 0 spike) · ATEM protocol port size (fixture gate before GUI) ·

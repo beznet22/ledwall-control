@@ -8,7 +8,9 @@ status/plan/apply/restore, and a full ATEM console (switching, DSK
 lower-thirds, graphics, generic RTMP(S) streaming management) — 60p
 locked end-to-end.
 
-Status: **planning complete, implementation not started.**
+Status: **planning complete, implementation not started (M0 spikes next).**
+Delivery is deployable slices 0.1 → 1.0 — see [ROADMAP.md](ROADMAP.md); evidence log in
+[PROGRESS.md](PROGRESS.md).
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the low-level specification, and
 [the plan](docs/led-wall-control-obs-plugin-plan.md) — feature
 inventory, user journeys, architecture, Rust port workstreams
