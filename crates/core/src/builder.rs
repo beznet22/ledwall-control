@@ -461,6 +461,72 @@ pub fn generate_collection(template: &str, plan: &BuilderPlan) -> Result<String>
     serde_json::to_string_pretty(&root).map_err(|e| Error::Protocol(e.to_string()))
 }
 
+/// Canonical scene name for a zone id (mirrors generate_collection).
+fn scene_name_for_zone_id(id: &str) -> String {
+    match id {
+        "left" => "Left Zone".to_string(),
+        "center" => "Center Zone".to_string(),
+        "right" => "Right Zone".to_string(),
+        other => format!("Zone {}", other.trim_start_matches("zone")),
+    }
+}
+
+/// Apply zone/wide/border assignments to an existing generated collection
+/// by flipping item visibility only (ARCH §8.1 preset recall / hotkey
+/// recipes). Geometry, sources and everything else are untouched, so the
+/// transform is safe on a live collection file. Errors when a named zone
+/// scene is absent or border_style > 5.
+pub fn apply_assignments(
+    collection_json: &str,
+    zones: &[(String, crate::settings::SourceKind)],
+    wide_source: &crate::settings::SourceKind,
+    border_style: u8,
+) -> Result<String> {
+    if border_style > 5 {
+        return Err(Error::Validation(format!("border_style {border_style} out of range 0..=5")));
+    }
+    let mut root: Value = serde_json::from_str(collection_json)
+        .map_err(|e| Error::Validation(format!("collection parse: {e}")))?;
+    let sources = scene_sources_mut(&mut root)?;
+
+    for (zone_id_str, kind) in zones {
+        let scene_name = scene_name_for_zone_id(zone_id_str);
+        let scene = find_scene_mut(sources, &scene_name)?;
+        let assigned = template_source_name(kind);
+        let items = scene_items_mut(scene)?;
+        for it in items.iter_mut() {
+            let nm = it.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            it["visible"] = json!(Some(nm) == assigned.as_deref());
+        }
+    }
+
+    // Wide Video visibility (same item-name mapping as generate_collection).
+    let wide_name = template_source_name(wide_source);
+    let wide = find_scene_mut(sources, "Wide Video")?;
+    let wide_map: [(&str, &str); 4] = [
+        ("Backdrop Video", "Full Wall Loop"),
+        ("Branding Video", "Center Video"),
+        ("Scripture", "Scripture"),
+        ("Camera", "Camera"),
+    ];
+    for it in scene_items_mut(wide)?.iter_mut() {
+        let nm = it.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        if nm == "Border Frame" {
+            continue;
+        }
+        let kind_name = wide_map.iter().find(|(_, item_name)| *item_name == nm).map(|(src_name, _)| *src_name);
+        it["visible"] = json!(kind_name.is_some() && wide_name.as_deref() == kind_name);
+    }
+
+    let border = find_scene_mut(sources, "Border Frame")?;
+    for it in scene_items_mut(border)?.iter_mut() {
+        let id = it.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+        it["visible"] = json!(id >= 1 && id <= 5 && id as u8 == border_style);
+    }
+
+    serde_json::to_string_pretty(&root).map_err(|e| Error::Protocol(e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,6 +663,57 @@ mod tests {
         assert_eq!(ini.matches("[General]").count(), 1, "no duplicate General: {ini}");
         assert!(ini.contains("Name=NewProfile") && !ini.contains("Name=Old"));
         assert!(ini.contains("BaseCX=1152"));
+    }
+
+    #[test]
+    fn apply_assignments_flips_visibility_only() {
+        use crate::settings::SourceKind as K;
+        let template = include_str!("../../../fixtures/templates/LED_18x2_2304x512_RGB_v3_fixed.json");
+        let out = apply_assignments(
+            template,
+            &[
+                ("left".into(), K::Scripture),
+                ("center".into(), K::LiveCamera),
+                ("right".into(), K::Blank),
+            ],
+            &K::LiveCamera,
+            5,
+        )
+        .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let sources = v["sources"].as_array().unwrap();
+        let scene = |n: &str| sources.iter().find(|s| s["name"] == n).unwrap();
+        let visible_in = |n: &str| -> Vec<String> {
+            scene(n)["settings"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|i| i["visible"] == true)
+                .map(|i| i["name"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(visible_in("Left Zone"), vec!["Scripture"]);
+        assert_eq!(visible_in("Center Zone"), vec!["Camera"]);
+        assert!(visible_in("Right Zone").is_empty(), "Blank zone hides all");
+        assert_eq!(visible_in("Border Frame"), vec!["Border Steady Frame"]);
+        // Wide = Camera: Camera item may not exist in canonical Wide;
+        // every mapped item must be hidden except possibly Camera.
+        for name in visible_in("Wide Video") {
+            assert!(name == "Camera" || name == "Border Frame", "wide visible leak: {name}");
+        }
+        // Geometry untouched: Left Zone item bounds stay 744 wide, pos 12.
+        let left_item = &scene("Left Zone")["settings"]["items"].as_array().unwrap()[0];
+        assert_eq!(left_item["bounds"]["x"], 744);
+        assert_eq!(left_item["pos"]["x"], 12);
+    }
+
+    #[test]
+    fn apply_assignments_rejects_bad_inputs() {
+        use crate::settings::SourceKind as K;
+        let template = include_str!("../../../fixtures/templates/LED_18x2_2304x512_RGB_v3_fixed.json");
+        assert!(apply_assignments(template, &[("left".into(), K::Blank)], &K::Blank, 6).is_err());
+        assert!(apply_assignments(template, &[("zone9".into(), K::Blank)], &K::Blank, 0).is_err());
+        assert!(apply_assignments("not json", &[], &K::Blank, 0).is_err());
     }
 
     #[test]

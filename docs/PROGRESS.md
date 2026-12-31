@@ -4,6 +4,18 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — Preset recall transform (hotkey recipes as data) ✅
+- **Core:** `builder::apply_assignments` flips zone/Wide/Border item visibility in an existing
+  collection JSON (geometry untouched, validated vs canonical fixture; bad border/unknown zone/invalid
+  JSON rejected). **Plugin:** `apply_preset` action resolves settings presets then seed recipes,
+  backs up the collection to `.bak`, writes the flipped file, and updates in-memory settings.
+- **Tests:** core 19, plugin 9, **workspace 59 passed**.
+- **Deferred to OBS-closed window:** shim frontend-hotkey registration (F1-F9 recipes, Ctrl+1-6
+  border, F10-F12 scenes) calling `apply_preset`, plus live load re-verification of the last two
+  compile-verified slices. User's OBS instance still running — untouched.
+- **Next:** ATEM oracle when reachable; NovaStar live session design (read-only status first);
+  v0.1 exit-gate rehearsal (fresh install path).
+
 ## 2026-12-31 — Settings persistence via module config path ✅ (compile-verified)
 - **Rust:** `lw_apply_settings_json` export (forward-migrating `Settings::from_json`; invalid input
   leaves state untouched, returns 0) + `settings_json` action. ABI roundtrip test incl. no-secrets

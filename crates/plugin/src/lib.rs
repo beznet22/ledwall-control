@@ -244,6 +244,42 @@ pub unsafe extern "C" fn lw_apply_settings_json(h: *mut LwHandle, json: *const c
     }
 }
 
+/// `apply_preset`: recall a named zone preset onto a collection file
+/// (visibility flips only; original backed up to `.bak` first). Preset
+/// lookup: settings presets, then the seeded F-key recipes.
+fn apply_preset_action(settings: &mut core::settings::Settings, args: &serde_json::Value) -> String {
+    let preset_id = args.get("preset_id").and_then(|v| v.as_str()).unwrap_or("");
+    let path_str = args.get("collection").and_then(|v| v.as_str()).unwrap_or("");
+    if preset_id.is_empty() || path_str.is_empty() {
+        return "error: preset_id and collection required".to_string();
+    }
+    let preset = settings
+        .presets
+        .iter()
+        .find(|p| p.id == preset_id)
+        .cloned()
+        .or_else(|| core::settings::Settings::seed_presets().into_iter().find(|p| p.id == preset_id));
+    let Some(preset) = preset else {
+        return format!("error: unknown preset '{preset_id}'");
+    };
+    let path = std::path::Path::new(path_str);
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => return format!("error: read {}: {e}", path.display()),
+    };
+    let out = match core::builder::apply_assignments(&text, &preset.zones, &preset.wide, preset.border_style) {
+        Ok(o) => o,
+        Err(e) => return format!("error: apply preset: {e}"),
+    };
+    let bak = path.with_extension("json.bak");
+    let _ = std::fs::copy(path, &bak);
+    if let Err(e) = std::fs::write(path, &out) {
+        return format!("error: write {}: {e}", path.display());
+    }
+    settings.apply_zone_preset(&preset);
+    format!("Applied preset '{}' to {} (backup: {})", preset.id, path.display(), bak.display())
+}
+
 fn into_cstring(s: String) -> *mut c_char {
     CString::new(s).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
 }
@@ -287,6 +323,7 @@ pub unsafe extern "C" fn lw_on_action(h: *mut LwHandle, action: *const c_char, a
         "setup_status" => setup_status_json(&(*h).settings),
         "setup_complete" => setup_complete(&mut (*h).settings, &args),
         "wall_apply" => wall_apply(&args),
+        "apply_preset" => apply_preset_action(&mut (*h).settings, &args),
         other => format!("error: unknown action '{other}'"),
     };
     into_cstring(result)
@@ -398,6 +435,38 @@ mod tests {
         let bad = CString::new("not json").unwrap();
         assert_eq!(unsafe { lw_apply_settings_json(h, bad.as_ptr()) }, 0);
         unsafe { lw_destroy(h) };
+    }
+
+    #[test]
+    fn apply_preset_action_flips_file_with_backup() {
+        let path = std::env::temp_dir().join("ledwall-test-preset.json");
+        std::fs::write(&path, TEMPLATE).unwrap();
+        let h = unsafe { lw_create(std::ptr::null()) };
+        let act = CString::new("apply_preset").unwrap();
+        let args = CString::new(format!(
+            r#"{{"preset_id":"worship","collection":"{}"}}"#,
+            path.display().to_string().replace('\\', "\\\\")
+        ))
+        .unwrap();
+        let out = unsafe { lw_on_action(h, act.as_ptr(), args.as_ptr()) };
+        let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_str().unwrap().to_string();
+        assert!(s.contains("Applied preset 'worship'"), "result: {s}");
+        let now = std::fs::read_to_string(&path).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&now).unwrap();
+        let left = v["sources"].as_array().unwrap().iter().find(|x| x["name"] == "Left Zone").unwrap();
+        let visible: Vec<&str> = left["settings"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["visible"] == true)
+            .map(|i| i["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(visible, vec!["Backdrop Video"]);
+        assert!(path.with_extension("json.bak").exists());
+        unsafe { lw_free_string(out) };
+        unsafe { lw_destroy(h) };
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("json.bak"));
     }
 
     #[test]
