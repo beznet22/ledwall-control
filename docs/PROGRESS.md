@@ -4,6 +4,21 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — EDID helper Windows backend implemented (status live-verified) ✅
+- **`crates/helper` backend:** winreg enumeration of `Enum\DISPLAY` instances, EDID read via raw
+  registry value, match pattern `--match` (default `NOVE45E`, mirroring proven setup-app selection).
+  `apply`: `edid-core::emit_reg` → temp `.reg` (CRLF) → `reg.exe delete` stale key → `reg.exe import`
+  → display-driver restart via the proven `Get-PnpDevice` + `pnputil /restart-device` snippet.
+  `reset`: delete `EDID_OVERRIDE` (idempotent when absent) + restart. `status`: read-only JSON.
+  Exit codes per §9.2 contract (0/2/3/4); non-Windows honestly `not_implemented`.
+- **Live verification (this laptop):** `status` finds `NOVE45E` (EDID 512 B, override already on from
+  the TS setup) among 9 DISPLAY instances. Non-elevated `apply`/`reset` correctly fail at the
+  elevation boundary (exit 4, "must run elevated") and the existing override is verifiably intact
+  afterwards. Elevated apply/reset remains a supervised test (identical steps to the proven TS path).
+- **Tests:** helper 2 passed; **workspace 46 passed, 0 failed**.
+- **Next:** profile-builder adoption in the plugin (write profile+collection to real OBS dirs behind
+  confirm); ATEM oracle capture when switcher reachable (still silent at 2026-12-31 19:xx probe).
+
 ## 2026-12-31 (post-service) — Profile builder validated in OBS + BOM bug fixed ✅
 - **Bug found by real-template diff:** live `basic.ini` carries a UTF-8 BOM; `render_basic_ini` missed
   the `[General]` header and duplicated it. Fixed (strip BOM) + regression test. Re-diff vs the live

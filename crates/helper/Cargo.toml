@@ -9,3 +9,6 @@ description = "One-shot elevated EDID helper (apply/reset/status; ARCH §9.2)"
 [dependencies]
 protokit = { path = "../protokit" }
 edid-core = { path = "../edid-core" }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
