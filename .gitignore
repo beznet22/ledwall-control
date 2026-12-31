@@ -1,0 +1,11 @@
+/target/
+*.pdb
+*.ilk
+*.exp
+*.lib
+CMakeCache.txt
+CMakeFiles/
+cmake-build-*/
+build/
+dist/
+*.log

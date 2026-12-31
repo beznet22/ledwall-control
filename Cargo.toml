@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/protokit",
+    "crates/edid-core",
+    "crates/core",
+    "crates/atem-protocol",
+    "crates/novastar-protocol",
+    "crates/plugin",
+    "crates/helper",
+    "crates/installer",
+    "crates/testkit",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+repository = "https://github.com/beznet22/ledwall-control"
+
+[workspace.lints.rust]
+unsafe_code = "warn"

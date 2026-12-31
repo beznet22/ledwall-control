@@ -1,0 +1,10 @@
+[package]
+name = "atem-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ATEM daemon protocol — Rust port of sofie-atem-connection core (M0 in progress)"
+
+[dependencies]
+protokit = { path = "../protokit" }

@@ -1,0 +1,10 @@
+[package]
+name = "testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Dev-only testkit: fixture loaders, fake ATEM daemon, fake serial (ARCH §16)"
+
+[dependencies]
+protokit = { path = "../protokit" }

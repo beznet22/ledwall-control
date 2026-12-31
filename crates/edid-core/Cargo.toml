@@ -1,0 +1,10 @@
+[package]
+name = "edid-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "EDID override block generator (byte-parity port of edid_override.ts)"
+
+[dependencies]
+protokit = { path = "../protokit" }

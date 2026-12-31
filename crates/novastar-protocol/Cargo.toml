@@ -1,0 +1,10 @@
+[package]
+name = "novastar-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "NovaStar CMS130 control-link protocol (clean-room, golden-byte parity)"
+
+[dependencies]
+protokit = { path = "../protokit" }

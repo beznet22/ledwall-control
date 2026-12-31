@@ -1,0 +1,12 @@
+[package]
+name = "core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "LED Wall Control core logic: catalogue, zones, settings (no libobs/Qt deps)"
+
+[dependencies]
+protokit = { path = "../protokit" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
