@@ -18,6 +18,19 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — ATEM framing ported + TCP→UDP correction ✅
+- **Upstream sources read** (sofie-atem-connection, MIT): `packetBuilder.ts`, `atemSocket.ts`,
+  `atemSocketChild.ts`. **Correction: the daemon protocol is UDP 9990, not TCP** — earlier
+  "TCP 9990 silent" probes were inconclusive. ARCH §10.2 and crate docs corrected.
+- **Implemented `atem-protocol::frame`:** 12-byte BE packet header (flags<<11 | 11-bit length,
+  session/ack/retransmit-from/reserved/packet-id words), `HELLO_PACKET` constant, packet
+  build/split with exact-length enforcement, command framing (u16BE len + reserved + 4-char name +
+  payload), command walker, and upstream-faithful packet packing (greedy fit, oversize-alone,
+  protocol-max rejection). Tests 10 passed; **workspace 82 passed**.
+- Per-command serialization still freezes at the Phase 0 oracle capture (non-service window);
+  typed ops remain honestly `NotImplemented`. Upstream `.data` session fixtures exist as future
+  oracle material (screen for secrets before any commit — testkit gate ready).
+
 ## 2026-12-31 — Testkit ATEM fixture scaffolding (scrub + JSONL session loader) ✅
 - **`crates/testkit`:** `scrub_text` (protokit choke point), `find_secret_labels`/`assert_no_secrets`
   gate (a capture with secret-like labels is refused, never committed raw), hex decoding, and a

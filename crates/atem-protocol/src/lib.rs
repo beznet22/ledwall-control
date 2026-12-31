@@ -1,15 +1,23 @@
 //! ATEM daemon-protocol client core — port of `sofie-atem-connection`
 //! (MIT, Sofie-Automation) per ARCH §10 / Appendix E.3.
 //!
-//! STATUS (M0): module scaffold only. Wire framing/serialization is frozen
-//! from oracle captures against the real ATEM Mini Pro (Phase 0 harness);
-//! until then command encoding returns `NotImplemented` rather than
-//! guessing bytes. Types below mirror the upstream state model's surface
-//! (video mode, inputs, transition, keyers, media pool, streaming).
+//! STATUS (M0): packet/command framing implemented in the `frame`
+//! module (12-byte BE header, 11-bit length, command = u16BE len + name
+//! + payload; hello constant) ported from upstream framing sources.
+//! Per-command serialization freezes against oracle captures from the
+//! real ATEM Mini Pro (Phase 0 harness, non-service window); until then
+//! typed command ops return `NotImplemented` rather than guessing bytes.
+//! Types below mirror the upstream state model's surface (video mode,
+//! inputs, transition, keyers, media pool, streaming).
+
+pub mod frame;
+
+pub use frame::{RawCommand, HELLO_PACKET, MAX_PACKET_ID, MAX_PACKET_PAYLOAD_SIZE};
 
 use protokit::{Error, Result};
 
-/// Default ATEM daemon TCP port (upstream `atem-connection`).
+/// Default ATEM daemon UDP port (upstream `atem-connection`; the daemon
+/// protocol runs over UDP datagrams, not TCP).
 pub const ATEM_PORT: u16 = 9990;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

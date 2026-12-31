@@ -351,7 +351,8 @@ FileDescription/Ack/Complete/Error + lock obtained/state — the media-upload ch
 covered by upstream command families, ported module-for-module.
 
 ### 10.2 Session behaviour
-TCP daemon connection (default port per upstream), reconnect with backoff, state resync on
+UDP daemon connection (port 9990; 12-byte BE packet header, 11-bit length, hello/ack/retransmit
+semantics per upstream `atemSocketChild`), reconnect with backoff, state resync on
 connect, command queue with ack/timeout; all mutations are intents from `ledwall-core::atem`,
 never direct socket writes from GUI code. Connection params (address) in settings; connection
 chip in readiness header.
