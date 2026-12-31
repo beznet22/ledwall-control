@@ -18,6 +18,16 @@ slice status: [ROADMAP.md](ROADMAP.md).
 - Load verification still deferred to the next OBS-closed window (live service running).
 - **Next:** v0.1 exit-gate checklist; post-service queue (load checks, USB status read, ATEM capture).
 
+## 2026-12-31 — EDID tab in dock (v0.2 start, compile-verified)
+- **Shim:** third dock tab — read-only Status (direct helper run, JSON summarized), Apply (wall
+  timing from Wall-tab spins) and Reset behind confirms, elevated via PowerShell
+  `Start-Process -Verb RunAs -Wait -PassThru` with stdout redirected to a temp file and the
+  helper's own exit code propagated. Helper located beside the module DLL
+  (`obs_get_module_binary_path` + sibling `helper[.exe]`).
+- **Dev-staging note:** post-service load test must stage `helper.exe` beside the DLL in
+  `OBS_PLUGINS_PATH` staging (production payload already includes it).
+- Workspace tests unchanged (96 passed); shim compiles clean. Runtime verification post-service.
+
 ## 2026-12-31 — ATEM UDP transport + connection rewired ✅
 - **`udp::UdpTransport`** (std-only, non-blocking; WouldBlock → empty poll) with loopback roundtrip
   test. **`AtemConnection`** now owns session+state: `connect()` (hello), `poll()` applying inbound

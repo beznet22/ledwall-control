@@ -17,8 +17,12 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QVector>
+#include <QFileInfo>
+#include <QJsonArray>
 #include <QLabel>
 #include <QMessageBox>
+#include <QProcess>
+#include <QTemporaryFile>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -28,6 +32,7 @@
 
 namespace {
 QLabel *status_label = nullptr;
+QLabel *edid_label = nullptr;
 QLabel *setup_label = nullptr;
 QTabWidget *tabs_widget = nullptr;
 QComboBox *preset_combo = nullptr;
@@ -63,6 +68,125 @@ QString obs_config_dir()
 #else
 	return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 #endif
+}
+
+/// Helper binary sibling to this module DLL (packaged payload layout).
+QString helper_path()
+{
+	const char *dll = obs_get_module_binary_path(obs_current_module());
+	if (!dll) {
+		return {};
+	}
+	const QFileInfo info(QString::fromUtf8(dll));
+#if defined(Q_OS_WIN)
+	return info.absolutePath() + "/helper.exe";
+#else
+	return info.absolutePath() + "/helper";
+#endif
+}
+
+/// Run the EDID helper; returns exit code (or -1) and captures stdout.
+/// Elevated runs go through PowerShell Start-Process -Verb RunAs with
+/// stdout redirected to a temp file (Windows); elsewhere direct.
+int run_helper(const QStringList &args, bool elevate, QString &out_text)
+{
+	const QString helper = helper_path();
+	out_text.clear();
+	if (helper.isEmpty() || !QFileInfo::exists(helper)) {
+		out_text = QStringLiteral("helper not found beside plugin: %1").arg(helper);
+		return -1;
+	}
+#if defined(Q_OS_WIN)
+	if (elevate) {
+		QTemporaryFile tmp;
+		if (!tmp.open()) {
+			out_text = "temp file failed";
+			return -1;
+		}
+		const QString tmp_path = tmp.fileName();
+		tmp.close();
+		QStringList quoted;
+		for (const QString &a : args) {
+			quoted << "'" + QString(a).replace("'", "''") + "'";
+		}
+		const QString script =
+			QStringLiteral("$p = Start-Process -FilePath '%1' -ArgumentList @(%2) -Verb RunAs -Wait -PassThru -RedirectStandardOutput '%3'; exit $p.ExitCode")
+				.arg(QString(helper).replace("'", "''"), quoted.join(","), tmp_path);
+		QProcess ps;
+		ps.start("powershell.exe", {"-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script});
+		if (!ps.waitForFinished(120000)) {
+			out_text = "elevated helper timed out";
+			return -1;
+		}
+		QFile f(tmp_path);
+		if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+			out_text = QString::fromUtf8(f.readAll()).trimmed();
+		}
+		return ps.exitCode();
+	}
+#endif
+	QProcess proc;
+	proc.start(helper, args);
+	if (!proc.waitForFinished(30000)) {
+		out_text = "helper timed out";
+		return -1;
+	}
+	out_text = QString::fromUtf8(proc.readAllStandardOutput()).trimmed();
+	return proc.exitCode();
+}
+
+QString summarize_helper_json(const QString &text)
+{
+	const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
+	if (!doc.isObject()) {
+		return text.left(300);
+	}
+	const QJsonObject obj = doc.object();
+	if (obj.contains("devices")) {
+		int matched = 0;
+		for (const QJsonValue &d : obj.value("devices").toArray()) {
+			if (d.toObject().value("matched").toBool()) {
+				matched++;
+			}
+		}
+		return QStringLiteral("status: %1, displays seen: %2, NovaStar matches: %3")
+			.arg(obj.value("status").toString(), QString::number(obj.value("devices").toArray().size()), QString::number(matched));
+	}
+	return QStringLiteral("status: %1 — %2")
+		.arg(obj.value("status").toString(), obj.value("detail").toString())
+		.left(300);
+}
+
+void on_edid_status()
+{
+	QString out;
+	const int code = run_helper({"status"}, false, out);
+	if (edid_label) {
+		edid_label->setText(out.isEmpty() ? QStringLiteral("helper exit %1").arg(code) : summarize_helper_json(out));
+	}
+}
+
+void on_edid_apply_or_reset(bool apply)
+{
+	const int w = width_spin ? width_spin->value() : 2304;
+	const int h = height_spin ? height_spin->value() : 512;
+	QWidget *parent = build_button ? build_button->window() : nullptr;
+	const QString body = apply
+					   ? QStringLiteral("Add EDID timing %1x%2@60 for the NovaStar HDMI input? Windows will prompt for admin rights and the display driver will restart (screen flickers).")
+							 .arg(w)
+							 .arg(h)
+					   : QStringLiteral("Remove the EDID override for the NovaStar HDMI input? Windows will prompt for admin rights and the display driver will restart (screen flickers).");
+	if (QMessageBox::question(parent, obs_module_text("LEDWallControl.ConfirmTitle"), body, QMessageBox::Yes | QMessageBox::No,
+				  QMessageBox::No) != QMessageBox::Yes) {
+		return;
+	}
+	QStringList args = apply ? QStringList{"apply", "--timings", QStringLiteral("%1:%2:60").arg(w).arg(h)} : QStringList{"reset"};
+	QString out;
+	const int code = run_helper(args, true, out);
+	if (edid_label) {
+		edid_label->setText(out.isEmpty() ? QStringLiteral("helper exit %1").arg(code) : summarize_helper_json(out));
+	}
+	blog(LOG_INFO, "[ledwall-control] helper %s exit=%d", apply ? "apply" : "reset", code);
 }
 
 void on_build_clicked()
@@ -242,6 +366,27 @@ void create_ledwall_dock()
 
 	wall_tab->setLayout(form);
 	tabs->addTab(wall_tab, obs_module_text("LEDWallControl.WallTab"));
+
+	// EDID tab (v0.2): status + elevated apply/reset via the helper binary.
+	auto *edid_tab = new QWidget(tabs);
+	auto *edid_layout = new QVBoxLayout(edid_tab);
+	auto *edid_help = new QLabel(obs_module_text("LEDWallControl.EDIDHelp"), edid_tab);
+	edid_help->setWordWrap(true);
+	edid_layout->addWidget(edid_help);
+	edid_label = new QLabel(obs_module_text("LEDWallControl.CoreStarting"), edid_tab);
+	edid_label->setWordWrap(true);
+	edid_layout->addWidget(edid_label);
+	auto *edid_status_btn = new QPushButton(obs_module_text("LEDWallControl.EDIDStatus"), edid_tab);
+	QObject::connect(edid_status_btn, &QPushButton::clicked, &on_edid_status);
+	edid_layout->addWidget(edid_status_btn);
+	auto *edid_apply_btn = new QPushButton(obs_module_text("LEDWallControl.EDIDApply"), edid_tab);
+	QObject::connect(edid_apply_btn, &QPushButton::clicked, edid_tab, []() { on_edid_apply_or_reset(true); });
+	edid_layout->addWidget(edid_apply_btn);
+	auto *edid_reset_btn = new QPushButton(obs_module_text("LEDWallControl.EDIDReset"), edid_tab);
+	QObject::connect(edid_reset_btn, &QPushButton::clicked, edid_tab, []() { on_edid_apply_or_reset(false); });
+	edid_layout->addWidget(edid_reset_btn);
+	edid_tab->setLayout(edid_layout);
+	tabs->addTab(edid_tab, obs_module_text("LEDWallControl.EDIDTab"));
 
 	status_label = new QLabel(obs_module_text("LEDWallControl.CoreStarting"), dock);
 	status_label->setWordWrap(true);
