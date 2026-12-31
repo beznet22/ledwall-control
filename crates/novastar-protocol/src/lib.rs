@@ -2,12 +2,17 @@
 //! (ARCH §11, Appendix E.4) from golden vectors frozen out of the TS
 //! `@novastar/*` paths in led-l2-protocols (`test_topology.ts`, `core/*`).
 //!
-//! STATUS (M0): layout model + offline plan computation implemented and
-//! unit-tested (cabinet addressing mirrors `getScreenCabinets` semantics:
-//! zero-based sender/port/card with grid column/row + absolute pixels).
-//! Wire encoding (`encodeScreenConfig` byte parity) lands when the
-//! `.scr` golden vectors are frozen against the TS codec — no bytes are
-//! guessed here.
+//! STATUS (M0): layout model + offline plans implemented and unit-tested
+//! (cabinet addressing mirrors `getScreenCabinets` semantics: zero-based
+//! sender/port/card with grid column/row + absolute pixels). The `.scr`
+//! codec (`scr` module) is **frozen with byte parity** against TS-oracle
+//! golden files: the real 18×2 wall base round-trips byte-identically,
+//! and chain/offset test layouts encode to the exact oracle bytes.
+//! Live USB session ops remain pending supervised hardware tests.
+
+pub mod scr;
+
+pub use scr::{ScrConfig, ScrRegion, ScreenRecord, StandardScreen};
 
 use protokit::{Error, Result};
 
@@ -66,9 +71,65 @@ impl GridLayout {
         out
     }
 
+    /// Offline topology plan with real `.scr` bytes: relayouts a decoded
+    /// base config (template region cloned per cabinet, geometry from
+    /// this layout) and encodes it — byte-identical to the TS oracle for
+    /// the frozen golden layouts (see `scr` module tests).
+    pub fn plan_with_scr(&self, base: &ScrConfig, name: &str) -> Result<TopologyPlan> {
+        let mut scr = base.clone();
+        let template = {
+            let s = scr.standard_screen().ok_or_else(|| Error::NotFound("base .scr has no standard screen".into()))?;
+            s.regions
+                .iter()
+                .find(|r| r.sender == self.sender && r.port == self.port && r.connect == 0)
+                .copied()
+                .unwrap_or_else(|| s.regions.first().copied().unwrap_or(ScrRegion {
+                    sender: self.sender, port: self.port, connect: 0, x: 0, y: 0,
+                    x_in_port: 0, y_in_port: 0, width: self.cabinet_width as u16,
+                    height: self.cabinet_height as u16, dvi_index: 1,
+                }))
+        };
+        let cabinets = self.cabinets();
+        let regions: Vec<ScrRegion> = cabinets
+            .iter()
+            .map(|c| ScrRegion {
+                sender: c.sender,
+                port: c.port,
+                connect: c.card as u16,
+                x: c.left as u16,
+                y: c.top as u16,
+                // Encoded XInPort/YInPort carry grid indices (the oracle's
+                // ColIndexInScreen/RowIndexInScreen), NOT canvas offset —
+                // offset probes keep X/Y displaced with indices 0 (golden
+                // p0_offset-x/y parity depends on this).
+                x_in_port: c.column as u16,
+                y_in_port: c.row as u16,
+                width: template.width,
+                height: template.height,
+                ..template
+            })
+            .collect();
+        {
+            let s = scr.standard_screen_mut()?;
+            s.x = 0;
+            s.y = 0;
+            s.cols = self.cols as u16;
+            s.rows = self.rows as u16;
+            s.regions = regions;
+        }
+        Ok(TopologyPlan {
+            name: name.to_string(),
+            layout: *self,
+            cabinets,
+            scr_bytes: scr.encode(),
+            scr_bytes_frozen: true,
+        })
+    }
+
     /// Offline topology plan (mirrors `test_topology.ts plan --layout chain`):
     /// describes the layout without touching USB hardware. `.scr` byte
-    /// encoding is the pending codec port (returns empty + flag until then).
+    /// encoding needs a base template — use `plan_with_scr` (empty +
+    /// unfrozen here).
     pub fn plan(&self, name: &str) -> TopologyPlan {
         let cabinets = self.cabinets();
         TopologyPlan {
@@ -100,7 +161,10 @@ pub fn chain_layout(n: u32) -> GridLayout {
 
 /// offset probe layout: a single 128×256 card placed at (x, y) on a 1×1
 /// screen — mirrors `test_topology.ts` offset-x (x=128) / offset-y (y=256)
-/// canvas-position probes. Returns the one cabinet + screen size.
+/// canvas-position probes. Returns the one cabinet + screen size. NOTE:
+/// the displacement lives only in the returned cabinet; `GridLayout`
+/// itself stays 1×1 at origin (`plan_with_scr` covers grid layouts —
+/// offset goldens are exercised via explicit regions in `scr::tests`).
 pub fn offset_layout(x: u32, y: u32) -> (GridLayout, ScreenCabinet) {
     let layout = GridLayout { cols: 1, rows: 1, cabinet_width: 128, cabinet_height: 256, sender: 0, port: 0 };
     let cab = ScreenCabinet {
@@ -168,6 +232,28 @@ mod tests {
         assert_eq!((cabx.left, cabx.top, cabx.card), (128, 0, 0));
         let (_, ceny) = offset_layout(0, 256);
         assert_eq!((ceny.left, ceny.top), (0, 256));
+    }
+
+    #[test]
+    fn plan_with_scr_matches_golden_oracle_bytes() {
+        let base = ScrConfig::decode(include_bytes!("../../../fixtures/novastar/aowe_f500_screen.scr")).unwrap();
+        let plan = chain_layout(1).plan_with_scr(&base, "p0_chain_n1").unwrap();
+        assert!(plan.scr_bytes_frozen);
+        assert_eq!(plan.scr_bytes, include_bytes!("../../../fixtures/novastar/p0_chain_n1.scr").to_vec());
+        // NOTE: offset probes (canvas-displaced single card) are not
+        // grid-expressible — GridLayout::cabinets() derives positions
+        // from the grid. They are covered at codec level in scr::tests
+        // (golden p0_offset-x/y parity via explicit ScrRegion).
+    }
+
+    #[test]
+    fn wall_scr_cabinets_match_layout() {
+        let base = ScrConfig::decode(include_bytes!("../../../fixtures/novastar/aowe_f500_screen.scr")).unwrap();
+        let s = base.standard_screen().unwrap();
+        assert_eq!(s.regions.len(), 36);
+        let last = s.regions[35];
+        assert_eq!((last.port, last.connect, last.x, last.y), (1, 17, 2176, 256));
+        assert_eq!((last.x_in_port, last.y_in_port), (17, 1));
     }
 
     #[test]

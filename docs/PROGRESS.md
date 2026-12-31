@@ -4,6 +4,22 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — NovaStar `.scr` codec FROZEN (byte parity vs TS oracle) ✅
+- **Format derived + implemented** (`crates/novastar-protocol/src/scr.rs`, clean-room from the DSCI
+  wire format): 54-byte DSCI header (byte-sum checksums — the "CRC" is a plain byte sum), DVI/screen/
+  adjust sections, screen length table @133, count @132, v1006 DVI-extension @28 (preserved verbatim),
+  Type-1 standard records (10-byte header + 17-byte regions; 16-byte form for other versions),
+  opaque records/sections preserved. Encode recomputes lengths + both checksums.
+- **Golden parity (fixtures in `fixtures/novastar/`, regenerated deterministically via the TS oracle):**
+  real 18×2 wall `.scr` round-trips **byte-identical**; chain n=1/2/3 and offset-x/y layouts encode to
+  the exact oracle bytes. Subtlety found: encoded XInPort/YInPort bytes carry *grid indices*
+  (Col/RowIndexInScreen), so offset probes keep indices 0 with displacement only in X/Y.
+- **`plan_with_scr`** added to `GridLayout` (template-region relayout + encode, `scr_bytes_frozen=true`);
+  offset probes are not grid-expressible and are covered at codec level via explicit regions.
+- **Tests:** novastar-protocol 10 passed; **workspace 44 passed, 0 failed**.
+- **Next:** profile/`basic.ini` builder OBS-validation; EDID helper Windows backend (v0.2);
+  ATEM oracle capture when the switcher is reachable; NovaStar live session (supervised, post-freeze).
+
 ## 2026-12-31 (post-service) — Dock wired to Rust core (Wall tab + build action) ✅
 - **Rust (`crates/plugin`):** callback table stored in handle; `lw_create` fires `on_ready` with a
   core-generated status line; new `lw_on_action`/`lw_free_string` exports implement
