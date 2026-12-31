@@ -4,6 +4,22 @@ Dated evidence log (newest first). Each entry: what was done, how it was verifie
 blockers, next action. Secrets never recorded. Design authority: [ARCHITECTURE.md](ARCHITECTURE.md);
 slice status: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 — M0: VS Build Tools complete; full workspace tests green (32 passed)
+- **VS Build Tools:** first pass landed only the installer shell (no MSVC toolset); modify pass
+  (`VCTools` + recommended) completed exit 0 — `link.exe` (MSVC 14.44.35207) + Windows SDK
+  10.0.26100 present. CMake 4.5.2 + Rust 1.101.0 already verified.
+- **`cargo test --workspace`: exit 0 — 32 passed, 0 failed** (protokit 3+1, edid-core 5 incl.
+  **golden parity vs TS oracle PASS**, core 11, novastar-protocol 4, atem-protocol 3, plugin 2,
+  helper 1, installer 1, testkit 1). Two bugs found+fixed along the way, each its own commit:
+  EDID golden hex transcription (127/107-byte literals → regenerated programmatically from the
+  TS oracle, now 128/128 and parity-exact) and RTMP redactor missing the `/app/<key>` segment form.
+- **Still pending:** obs-deps/Qt ≥6.10 download + shim build (OBS load test post-service only);
+  ATEM oracle capture (9990 silent at audit — needs switcher powered/on-segment); NovaStar `.scr`
+  codec byte freeze (geometry done, bytes pending); EDID helper Windows backend (v0.2 slice);
+  blink latency measurement (post-service, hardware).
+- **Next:** OBS deps download for shim spike; continue offline sub-slices (builder collection
+  generation next), each committed + pushed, tests green before commit.
+
 ## 2026-12-31 — M0 toolchain installs + workspace scaffold (per-sub-slice commits)
 - **Toolchain:** Rust 1.101.0 (rustup, user-local) ✅ · CMake 4.5.2 (portable, `%LOCALAPPDATA%\Programs\CMake`) ✅ ·
   PATH (user) updated with cargo + cmake. VS Build Tools: first pass exit 0 but only the 1.3 GB shell
